@@ -1,10 +1,11 @@
 {
- "at": "2026-12-16T14:00:50.402Z",
+ "at": "2026-12-16T17:26:01.654Z",
  "chart": "2026-12-14a",
  "saved": [
-  "metar: 1504 new of 2877",
+  "rdps run 2026121612Z: 23 airports",
+  "metar: 698 new of 2969",
   "no taf from VNKT SCRM",
-  "taf: 124 new of 126"
+  "taf: 100 new of 126"
  ],
  "problems": []
 }
