@@ -1,0 +1,35 @@
+name: Save forecasts and METARs
+on:
+  schedule:
+    - cron: '23 */3 * * *'   # every 3 hours (UTC)
+  workflow_dispatch:          # the "Run workflow" button
+permissions:
+  contents: write
+concurrency:
+  group: save
+  cancel-in-progress: false
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Save
+        id: save
+        run: node save.mjs
+        continue-on-error: true
+      - name: Keep what was saved
+        run: |
+          git config user.name "airplot-check"
+          git config user.email "airplotnet@gmail.com"
+          git add data
+          git diff --cached --quiet && echo "nothing new" && exit 0
+          git commit -m "Saved $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+      - name: Tell me if something important was missing
+        if: steps.save.outcome == 'failure'
+        run: cat data/status.json; exit 1
