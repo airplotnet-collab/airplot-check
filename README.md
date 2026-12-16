@@ -2,7 +2,9 @@
 
 Saves what the Airplot forecast chart says and what the METARs and TAFs report, so the forecasts can be scored later. It also puts them side by side.
 
-**Look here first: [data/match/latest.csv](data/match/latest.csv)** - the last 24 hours, model next to METAR and TAF.
+**The page: https://airplotnet-collab.github.io/airplot-check/** - the last 24 hours as a grid, charts for each airport, and how the error grows with the forecast hour.
+
+The same as a table: [data/match/latest.csv](data/match/latest.csv), the last 24 hours, model next to METAR and TAF.
 
 - Runs by itself every 3 hours: **Actions > Save forecasts and METARs**. Use **Run workflow** to start it by hand.
 - What the last run did: [data/status.json](data/status.json)
@@ -16,6 +18,7 @@ Saves what the Airplot forecast chart says and what the METARs and TAFs report, 
 | `data/taf/YEAR/MONTH/DAY.csv` | Every TAF issued that UTC day |
 | `data/match/latest.csv` | Last 24 hours: for each airport and hour, what the chart was showing at that time |
 | `data/match/YEAR/MONTH/DAY.csv.gz` | One complete day, every run that forecast it: for the scores |
+| `data/match/chart.json`, `data/match/score.json` | What the page draws |
 
 In the match files:
 
@@ -23,6 +26,8 @@ In the match files:
 - **hours_ahead** counts from when the run was on the site. Below 0 means that hour had already passed when people could see it: leave those out of any score.
 - **taf_cat / taf_worst**: the newest TAF issued before the run was on the site, its main forecast and its worst case.
 - **no_change_cat**: the category if the weather had stayed as it was when the run came on the site.
+
+How the errors are counted: no ceiling, or one above 6,500 ft, counts as 6,500 ft, and only hours when the model or the METAR had a ceiling below 5,000 ft are used. Visibility above 6 SM counts as 6, and only hours when one of the two was below 6 SM are used.
 
 After a rule changes, `node match.mjs all` makes every day again.
 

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Model check - Airplot</title>
+<style>
+:root{--bg:#0d1117;--pan:#161b22;--bd:#30363d;--tx:#e6edf3;--mu:#9aa5b1;--V:#3fb950;--M:#58a6ff;--I:#ff5a4d;--L:#d46cf0;--mod:#f5a524;--rd:#2dd4bf;--taf:#b8a1ff;--nc:#8b949e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 40px}h1{font-size:22px;margin:0}header p{margin:2px 0 0;color:var(--mu);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0}.seg{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--mu);font:inherit;padding:8px 14px;min-height:40px;cursor:pointer}.seg button+button{border-left:1px solid var(--bd)}.seg button[aria-pressed=true]{background:#21303f;color:var(--tx);font-weight:600}
+select,.nav{background:var(--pan);color:var(--tx);border:1px solid var(--bd);border-radius:8px;font:inherit;min-height:40px;padding:0 10px;max-width:100%}#apt{flex:0 1 330px;min-width:0}#who{max-width:min(100%,330px)}label{max-width:100%}.nav{width:40px;flex:none;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--M);outline-offset:2px}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}.sw input{appearance:none;width:44px;height:26px;border-radius:13px;background:#3a4450;position:relative;margin:0;cursor:pointer}.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}.sw input:checked{background:#3d9a40}.sw input:checked::after{left:21px}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--mu);font-size:13px}.key b{display:inline-block;padding:1px 8px;border-radius:4px;color:#0d1117;font-size:12px}.key svg{vertical-align:middle;margin-right:5px}
+#read{background:var(--pan);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;min-height:66px;margin:12px 0;font-size:14px}#read small{display:block;color:var(--mu);font:12px/1.4 ui-monospace,Menlo,monospace;margin-top:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;padding:2px;margin:0 -2px}.pick{display:flex;gap:8px;align-items:center;max-width:100%;min-width:0}.grid{display:grid;gap:3px;min-width:640px;font-size:12px;align-items:center}.grid .h{color:var(--mu);text-align:center}.grid .a{position:sticky;left:0;z-index:1;background:var(--bg)!important;min-height:26px;font-weight:600;background:none;border:0;color:var(--tx);font-size:13px;text-align:left;padding:4px 0;cursor:pointer;text-decoration:underline dotted #55606c}
+.c{display:grid;grid-template-columns:1fr 18px 1fr;border:0;padding:0;height:26px;border-radius:4px;overflow:hidden;background:#0b0e13;cursor:pointer;font:600 11px system-ui,sans-serif;color:#0d1117}.c span,.c i{display:flex;align-items:center;justify-content:center;font-style:normal}.c i{color:#fff;font-size:12px}.c.ok{opacity:.38}.c.off{box-shadow:0 0 0 2px #fff}.c.hide{visibility:hidden}
+.V{background:var(--V)}.M{background:var(--M)}.I{background:var(--I)}.L{background:var(--L)}.none{color:#55606c;text-align:center}
+.pan{background:var(--pan);border:1px solid var(--bd);border-radius:10px;padding:12px 12px 6px;margin:10px 0}.pan h2{font-size:15px;margin:0}.pan p{margin:0 0 4px;color:var(--mu);font-size:13px}.pan svg{display:block;width:100%;touch-action:pan-y}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px}.two .pan{margin:0}
+.warn{border-left:0;background:#2a2110;border:1px solid #6b4e12;color:#f3d79a;border-radius:8px;padding:10px 12px;font-size:14px;margin:12px 0}footer{color:var(--mu);font-size:13px;margin-top:22px}a{color:#79b8ff}[hidden]{display:none!important}
+</style></head><body><main>
+<header><h1>Model check</h1><p id="sub">Loading...</p></header>
+<div class="row"><div class="seg" id="view" role="group" aria-label="View"><button data-v="grid">Grid</button><button data-v="chart">Chart</button><button data-v="err">Error by forecast hour</button></div>
+<div class="seg" id="model" role="group" aria-label="Model"><button data-v="ecmwf">ECMWF</button><button data-v="rdps">RDPS</button></div></div>
+
+<section id="grid"><div class="row"><label class="sw"><input type="checkbox" id="only"> Only the mismatches</label><span id="cnt" style="color:var(--mu)"></span></div>
+<div class="key"><b class="V">VFR</b><b class="M">MVFR</b><b class="I">IFR</b><b class="L">LIFR</b><span>Left: model. Right: METAR.</span><span>&#9650; model too high, the weather was worse</span><span>&#9660; model too low</span></div>
+<div id="read" aria-live="polite">Tap a box to see the ceiling, visibility, wind and METAR. Tap an airport for its chart.</div><div class="scroll"><div class="grid" id="g"></div></div></section>
+
+<section id="chart" hidden><div class="row"><div class="pick"><button class="nav" id="prev" aria-label="Previous airport">&#8249;</button><select id="apt" aria-label="Airport"></select><button class="nav" id="next" aria-label="Next airport">&#8250;</button></div>
+<label>Forecast <select id="lead"><option value="shown">at that time</option><option value="d1">1 day before</option><option value="d2">2 days before</option><option value="d3">3 days before</option><option value="d4">4 days before</option></select></label>
+<div class="seg" id="span" role="group" aria-label="Time"><button data-v="24">24 h</button><button data-v="72">3 days</button><button data-v="168">7 days</button></div></div>
+<div class="key" id="ckey"></div><div id="cread" style="min-height:44px;margin-top:8px;font-size:14px" aria-live="polite"></div>
+<div class="pan"><h2>Flight category</h2><svg id="s1"></svg></div><div class="pan"><h2>Ceiling <span style="color:var(--mu);font-weight:400">ft above the ground</span></h2><svg id="s2"></svg></div><div class="pan"><h2>Visibility <span style="color:var(--mu);font-weight:400">SM</span></h2><svg id="s3"></svg></div></section>
+
+<section id="err" hidden><div class="row"><label>Airports <select id="who"></select></label></div><div class="warn" id="few"></div><div class="key" id="ekey"></div><div id="eread" style="min-height:24px;margin:8px 0;font-size:14px" aria-live="polite"></div>
+<div class="two"><div class="pan"><h2>Wrong flight category</h2><p>% of hours. Lower is better.</p><svg id="e1"></svg></div><div class="pan"><h2>Bad weather missed</h2><p>% of hours below VFR that were forecast as VFR</p><svg id="e2"></svg></div>
+<div class="pan"><h2>Ceiling error</h2><p>Average, ft, when there was or should have been a ceiling below 5,000 ft</p><svg id="e3"></svg></div><div class="pan"><h2>Visibility error</h2><p>Average, SM, when it was or should have been below 6 SM</p><svg id="e4"></svg></div></div></section>
+
+<footer>The model's ceiling and visibility are estimates. Not for flight planning. ECMWF open data (CC BY 4.0), modified; Environment and Climate Change Canada RDPS. METARs and TAFs: aviationweather.gov. <a href="https://github.com/airplotnet-collab/airplot-check">The data</a></footer>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id),N={V:'VFR',M:'MVFR',I:'IFR',L:'LIFR'},R={VFR:0,MVFR:1,IFR:2,LIFR:3},COL={V:'#3fb950',M:'#58a6ff',I:'#ff5a4d',L:'#d46cf0'},L1={VFR:'V',MVFR:'M',IFR:'I',LIFR:'L'};
+const q=new URLSearchParams(location.hash.slice(1)),st={view:q.get('view')||'grid',model:q.get('model')||'ecmwf',apt:q.get('apt')||'',lead:q.get('lead')||'shown',span:q.get('span')||'72',who:q.get('who')||'all'};
+const keep=()=>history.replaceState(null,'','#'+new URLSearchParams(st)),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const z=t=>String(t.getUTCHours()).padStart(2,'0')+'Z',day=t=>t.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getUTCMonth()];
+const ceil=x=>x===''||x==null?'no ceiling':Math.round(+x).toLocaleString('en')+' ft',vis=x=>x===''||x==null?'no visibility':(+x>=6?'6+':+(+x).toFixed(2))+' SM';
+let rows=[],C=null,S=null;
+async function get(f){const r=await fetch('data/match/'+f+'?t='+Math.floor(Date.now()/3e5));if(!r.ok)throw new Error(f+': HTTP '+r.status);return r}
+function seg(id,key,f){const b=[...$(id).children],p=()=>b.forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===st[key]));b.forEach(x=>x.onclick=()=>{st[key]=x.dataset.v;p();f()});p()}
+const svg=(id,w,h,inner)=>{const e=$(id);e.setAttribute('viewBox',`0 0 ${w} ${h}`);e.setAttribute('role','img');e.innerHTML=inner};
+const tx=(x,y,s,a='middle',f='#9aa5b1',z=12)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${f}" font-size="${z}">${s}</text>`;
+const key=(c,t,d)=>`<span><svg width="26" height="10"><path d="M1 5H25" stroke="${c}" stroke-width="2.5" ${d?`stroke-dasharray="${d}"`:''}/></svg>${t}</span>`;
+
+// ---------- grid ----------
+function grid(){
+  const g=$('g'),l=rows.filter(r=>r.model===st.model),T=[...new Set(l.map(r=>r.time))].sort(),A=Object.keys(C.airports).filter(a=>l.some(r=>r.airport===a)),by=new Map(l.map(r=>[r.airport+r.time,r])),only=$('only').checked;
+  g.style.gridTemplateColumns=`52px repeat(${T.length},minmax(84px,1fr))`;g.replaceChildren();const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  g.append(el('div'));T.forEach(t=>{const d=new Date(t);g.append(el('div','h',z(d)+' '+day(d)))});let ok=0,hi=0,lo=0;
+  for(const a of A){const cells=T.map(t=>by.get(a+t));cells.forEach(r=>{if(r)r.match==='yes'?ok++:r.match==='too high'?hi++:lo++});if(only&&!cells.some(r=>r&&r.match!=='yes'))continue;
+    const b=el('button','a',a);b.title=C.airports[a].name;b.onclick=()=>{st.apt=a;st.view='chart';show()};g.append(b);
+    cells.forEach((r,i)=>{if(!r){g.append(el('div','none','-'));return}const m=r.match,c=el('button','c '+(m==='yes'?'ok':'off')+(only&&m==='yes'?' hide':''));
+      c.append(el('span',L1[r.model_cat],r.model_cat),el('i','',m==='yes'?'=':m==='too high'?'▲':'▼'),el('span',L1[r.metar_cat],r.metar_cat));c.setAttribute('aria-label',`${a} ${z(new Date(T[i]))}: model ${r.model_cat}, METAR ${r.metar_cat}, ${m==='yes'?'match':m}`);
+      c.onclick=c.onmouseenter=c.onfocus=()=>{$('read').innerHTML=`<b>${a} ${z(new Date(r.time))}</b> ${esc(C.airports[a].name)}<br>Model: <b>${r.model_cat}</b>, ${ceil(r.model_ceil_ft)}, ${vis(r.model_vis_sm)}, wind ${esc(r.model_wind)} (run ${z(new Date(r.run))}, hour ${r.hours_after_run})<br>METAR: <b>${r.metar_cat}</b>, ${ceil(r.metar_ceil_ft)}, ${vis(r.metar_vis_sm)}, wind ${esc(r.metar_wind)}${r.taf_cat?`<br>TAF: <b>${r.taf_cat}</b>${r.taf_worst!==r.taf_cat?', at worst '+r.taf_worst:''}`:''}<small>${esc(r.metar)}</small>`};g.append(c)})}
+  const sc=g.parentNode;if(!sc.dataset.s){sc.scrollLeft=1e6;sc.dataset.s=1} // a narrow screen starts at the newest hours
+  $('cnt').textContent=`${ok} of ${ok+hi+lo} match, ${hi} too high, ${lo} too low`}
+
+// ---------- chart of one airport ----------
+const PX=54,PR=10;
+function chart(){
+  const A=C.airports[st.apt],t0=Date.parse(C.t0),end=(Date.parse(C.made)-t0)/36e5,from=end-+st.span,W=Math.max(340,$('chart').clientWidth-26),x=h=>PX+(h-from)/(end-from)*(W-PX-PR),inr=l=>(l||[]).filter(p=>p[0]>=from-3&&p[0]<=end);
+  const mc=st.model==='rdps'?'#2dd4bf':'#f5a524',mo=inr(A[st.model][st.lead]),me=inr(A.metar),tf=inr(A.taf),nm=st.model==='rdps'?'RDPS':'ECMWF',late=mo.some(p=>p[4]);
+  $('ckey').innerHTML=key('#f0f6fc','METAR')+key(mc,nm+(late?' (hollow dots: this run only reached the site after that hour)':''))+key('#b8a1ff','TAF','5 4')+(mo.length?'':`<span style="color:#f3d79a">No ${nm} forecast of this kind saved for this airport yet.</span>`);
+  let ax='';const stepH=+st.span<=24?(W<500?6:3):+st.span<=72&&W>=500?12:24;for(let h=Math.ceil(from);h<=end;h++){const d=new Date(t0+h*36e5);if(d.getUTCHours()%stepH)continue;ax+=`<path d="M${x(h)} 0V@H" stroke="#262d36"/>`+tx(x(h),'@T',stepH===24?day(d):z(d)+(d.getUTCHours()?'':' '+day(d)))}
+  const axis=h=>ax.replaceAll('@H',h).replaceAll('@T',h+15),clip=h=>`<defs><clipPath id="k${h}"><rect x="${PX}" y="0" width="${W-PX-PR}" height="${h}"/></clipPath></defs>`;
+  // category strips: each value covers the time around it
+  const strip=(l,y,half)=>l.map((p,i)=>{const a=Math.max(p[0]-half,i?(l[i-1][0]+p[0])/2:-1e9,from),b=Math.min(p[0]+half,i<l.length-1?(p[0]+l[i+1][0])/2:1e9,end);return b>a?`<rect x="${x(a)}" y="${y}" width="${x(b)-x(a)-(x(b)-x(a)>8?.8:-.2)}" height="20" fill="${COL[p[1]]}"/>`:''}).join('');
+  svg('s1',W,104,axis(86)+tx(PX-6,20,'Model','end')+strip(mo,6,1.5)+tx(PX-6,46,'METAR','end')+strip(me,32,.5)+tx(PX-6,72,'TAF','end')+strip(tf,58,1.5)+cross(86));
+  const line=(l,y,k,c,w,dash,gap,dots)=>{let d='',last=null;l.forEach(p=>{if(p[k]===null&&k===3)return;d+=(last===null||p[0]-last>gap?'M':'L')+x(p[0]).toFixed(1)+' '+y(p[k]).toFixed(1);last=p[0]});return`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${dash?`stroke-dasharray="${dash}"`:''}/>`+(dots?l.filter(p=>k===2||p[3]!==null).map(p=>`<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[k]).toFixed(1)}" r="3" fill="${p[4]?'#161b22':c}" stroke="${c}" stroke-width="1.5"/>`).join(''):'')};
+  const all=(y,k)=>line(tf,y,k,'#b8a1ff',2,'5 4',4)+line(me,y,k,'#f0f6fc',1.8,'',2.6,+st.span<=24)+line(mo,y,k,mc,2.4,'',4,1);
+  const yc=v=>{const c=v===null?12000:Math.max(100,Math.min(10000,v));return 8+(1-Math.log(c/100)/Math.log(120))*184};
+  svg('s2',W,216,clip(200)+axis(200)+[[500,'#ff5a4d'],[1000,'#ff5a4d'],[3000,'#58a6ff']].map(([v,c])=>`<path d="M${PX} ${yc(v)}H${W-PR}" stroke="${c}" stroke-opacity=".5" stroke-dasharray="3 4"/>`).join('')+[100,200,500,1000,3000].map(v=>tx(PX-6,yc(v)+4,v.toLocaleString('en'),'end')).join('')+tx(PX-6,12,'none','end')+`<g clip-path="url(#k200)">${all(yc,2)}</g>`+cross(200));
+  const yv=v=>8+(1-Math.min(6,v)/6)*152;
+  svg('s3',W,184,clip(168)+axis(168)+[[1,'#d46cf0'],[3,'#ff5a4d'],[5,'#58a6ff']].map(([v,c])=>`<path d="M${PX} ${yv(v)}H${W-PR}" stroke="${c}" stroke-opacity=".5" stroke-dasharray="3 4"/>`).join('')+[0,1,3,5].map(v=>tx(PX-6,yv(v)+4,v,'end')).join('')+tx(PX-6,12,'6+','end')+`<g clip-path="url(#k168)">${all(yv,3)}</g>`+cross(168));
+  function cross(h){return`<path class="x" d="M0 0V${h}" stroke="#fff" stroke-opacity=".6" visibility="hidden"/>`}
+  const near=(l,h,max)=>l.reduce((b,p)=>Math.abs(p[0]-h)<=max&&(!b||Math.abs(p[0]-h)<Math.abs(b[0]-h))?p:b,null),say=(n,p)=>p?`${n}: <b style="color:${COL[p[1]]}">${N[p[1]]}</b>, ${ceil(p[2])}, ${vis(p[3])}`:`${n}: -`;
+  const at=h=>{h=Math.max(from,Math.min(end,h));const base=near(mo,h,1.6)||near(me,h,1),s=base?base[0]:h;$('cread').innerHTML=`<b>${z(new Date(t0+Math.round(s)*36e5))} ${day(new Date(t0+Math.round(s)*36e5))}</b> ${say('METAR',near(me,s,.6))}<br>${say(nm,near(mo,s,.1))}. ${say('TAF',near(tf,s,.1))}`;for(const c of document.querySelectorAll('#chart .x')){c.setAttribute('transform',`translate(${x(s)} 0)`);c.setAttribute('visibility','visible')}};
+  for(const id of['s1','s2','s3'])$(id).onpointermove=$(id).onpointerdown=e=>{const r=$(id).getBoundingClientRect();at(from+((e.clientX-r.left)/r.width*W-PX)/(W-PX-PR)*(end-from))};
+  const last=mo[mo.length-1]||me[me.length-1];if(last)at(last[0])}
+
+// ---------- error by forecast hour ----------
+const ISL=/island/i;
+function err(){
+  const I=Object.fromEntries(S.sums.map((k,i)=>[k,i])),pick=a=>st.who==='all'||(st.who==='canada'?a[0]==='C':st.who==='islands'?ISL.test(C.airports[a]?.why||''):st.who==='other'?a[0]!=='C'&&!ISL.test(C.airports[a]?.why||''):a===st.who);
+  const bins=m=>{const out=[];for(const a in S.models[m]||{})if(pick(a))S.models[m][a].forEach((v,k)=>{if(!v)return;const b=Math.floor(k/2),o=out[b]||=S.sums.map(()=>0);v.forEach((n,i)=>o[i]+=n)});return out}; // 6 hours together: 0+3, 6+9 ...
+  const E=bins('ecmwf'),D=bins('rdps'),r=(a,b,f=1)=>v=>v&&v[I[b]]>=MIN?v[I[a]]/v[I[b]]*f:null,MIN=12,wrong=(p)=>v=>v&&v[I[p+'n']]>=MIN?100-100*v[I[p+'right']]/v[I[p+'n']]:null;
+  const n=E.reduce((s,v)=>s+(v?v[I.n]:0),0),far=E.reduce((m,v,i)=>v&&v[I.n]>=MIN?i*6+3:m,0),days=S.days;
+  $('few').hidden=days>=60;$('few').textContent=`${days<1?'Less than one complete day':days===1?'1 complete day':days+' complete days'} of data so far (${n.toLocaleString('en')} comparisons).`+(far<114?` The lines reach hour ${far} now and grow to hour 120 over the first five days.`:'')+(days<30?' Too early to trust: wait for at least a month.':' A fair claim needs all seasons.');
+  let pastTo=0;E.forEach((v,i)=>{if(v&&v[I.past]>v[I.n]/2)pastTo=i*6+6});
+  const CO={e:'#f5a524',r:'#2dd4bf',n:'#8b949e',t:'#b8a1ff'},W=Math.max(320,Math.min(520,$('err').clientWidth/2-40<320?$('err').clientWidth-28:$('err').clientWidth/2-40)),HH=190,x=h=>46+Math.min(h,120)/120*(W-62);
+  $('ekey').innerHTML=key(CO.e,'ECMWF')+key(CO.r,'RDPS')+key(CO.t,'Official TAF','5 4')+key(CO.n,'No change: the weather stays as it was','2 4')+(pastTo?`<span><svg width="18" height="12"><rect width="18" height="12" fill="#2a3441"/></svg>Already past when the run reaches the site</span>`:'');
+  const P=[['e1',wrong(''),wrong('nc_'),wrong('taf_'),100,v=>Math.round(v)+'%'],['e2',r('missed','below_vfr',100),null,null,100,v=>Math.round(v)+'%'],['e3',r('ceil_abs','ceil_n'),r('nc_ceil_abs','nc_ceil_n'),r('taf_ceil_abs','taf_ceil_n'),0,v=>(Math.round(v/50)*50).toLocaleString('en')+' ft'],['e4',r('vis_abs','vis_n'),r('nc_vis_abs','nc_vis_n'),r('taf_vis_abs','taf_vis_n'),0,v=>v.toFixed(1)+' SM']];
+  const sets=P.map(([id,f,nc,tf,top,fm])=>({id,fm,top,L:[['ECMWF',CO.e,'',E.map(v=>v?f(v):null)],['RDPS',CO.r,'',D.map(v=>v?f(v):null)],...(tf?[['TAF',CO.t,'5 4',E.map(v=>v?tf(v):null)]]:[]),...(nc?[['No change',CO.n,'2 4',E.map(v=>v?nc(v):null)]]:[])]}));
+  for(const s of sets){const m=Math.max(0,...s.L.flatMap(l=>l[3].filter(v=>v!=null))),nice=[1,2,3,4,6,10,20,30,40,60,80,100,200,400,600,800,1000,1500,2000,3000,4000,5000,6500],max=nice.find(v=>v>=m*1.08)||m*1.1||1,y=v=>10+(1-v/max)*(HH-10);s.y=y;
+    let o=pastTo?`<rect x="${x(0)}" y="10" width="${x(pastTo)-x(0)}" height="${HH-10}" fill="#222b36"/>`:'';for(let i=0;i<=4;i++){const v=max*i/4;o+=`<path d="M46 ${y(v)}H${W-16}" stroke="#262d36"/>`+tx(40,y(v)+4,max>=1000?Math.round(v).toLocaleString('en'):+v.toFixed(max<=4?1:0),'end')}
+    for(let h=0;h<=120;h+=24)o+=tx(x(h)+(h===120?12:0),HH+16,h+(h===120?' h':''),h===120?'end':'middle');
+    for(const[nm,c,dash,v]of s.L){let d='',on=false;v.forEach((q,i)=>{if(q==null){on=false;return}d+=(on?'L':'M')+x(i*6+3).toFixed(1)+' '+y(q).toFixed(1);on=true});o+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" ${dash?`stroke-dasharray="${dash}"`:''}/>`+(dash?'':v.map((q,i)=>q==null?'':`<circle cx="${x(i*6+3).toFixed(1)}" cy="${y(q).toFixed(1)}" r="2.6" fill="${c}"/>`).join(''))}
+    if(!m&&!s.L.some(l=>l[3].some(v=>v!=null)))o+=tx(W/2,HH/2,'Not enough data yet');svg(s.id,W,HH+22,o+`<path class="x" d="M0 10V${HH}" stroke="#fff" stroke-opacity=".6" visibility="hidden"/>`);
+    $(s.id).onpointermove=$(s.id).onpointerdown=e=>{const b=$(s.id).getBoundingClientRect(),i=Math.max(0,Math.min(20,Math.floor(((e.clientX-b.left)/b.width*W-46)/(W-62)*20+(((e.clientX-b.left)/b.width*W-46)/(W-62)>.985?1:0))));
+      $('eread').innerHTML=`<b>Forecast hour ${i===20?120:i*6+' and '+(i*6+3)}</b> (${(E[i]?.[I.n]||0).toLocaleString('en')} comparisons). `+s.L.filter(l=>l[3][i]!=null).map(l=>`${l[0]} <b>${s.fm(l[3][i])}</b>`).join(', ');document.querySelectorAll('#err .x').forEach(c=>{c.setAttribute('transform',`translate(${x(i*6+3)} 0)`);c.setAttribute('visibility','visible')})}}
+  if(!$('eread').textContent)$('eread').textContent='Move over a chart to read the values. Each point joins two forecast hours, 3 hours apart.'}
+
+// ---------- start ----------
+function show(){for(const v of['grid','chart','err'])$(v).hidden=v!==st.view;$('model').hidden=st.view==='err';document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));$('apt').value=st.apt;keep();if(st.view==='grid')grid();if(st.view==='chart')chart();if(st.view==='err')err()}
+function readCsv(t){const L=t.trim().split('\n'),h=L[0].split(',');return L.slice(1).map(l=>{const m=l.match(/^(.*),"(.*)"$/),v=m[1].split(',').concat(m[2]);return Object.fromEntries(h.map((k,i)=>[k,v[i]]))})}
+(async()=>{try{
+  const[a,b,c]=await Promise.all([get('latest.csv').then(r=>r.text()),get('chart.json').then(r=>r.json()),get('score.json').then(r=>r.json())]);rows=readCsv(a);C=b;S=c;
+  const m=new Date(C.made),old=Date.now()-m>8*36e5;$('sub').innerHTML=`Airplot's forecast chart against the real METARs, at ${Object.keys(C.airports).length} airports. Updated ${z(m).slice(0,2)}:${String(m.getUTCMinutes()).padStart(2,'0')}Z ${day(m)}.`+(old?' <b style="color:#f3d79a">No update for a while: the saver may have stopped.</b>':'');
+  const K=Object.keys(C.airports);if(!K.includes(st.apt))st.apt=K[0];$('apt').innerHTML=K.map(k=>`<option value="${k}">${k} ${esc(C.airports[k].name)}</option>`).join('');
+  $('who').innerHTML='<option value="all">All airports</option><option value="canada">Canada</option><option value="islands">Small islands</option><option value="other">Other large airports</option>'+K.map(k=>`<option value="${k}">${k} ${esc(C.airports[k].name)}</option>`).join('');$('who').value=st.who;if(!$('who').value)$('who').value=st.who='all';$('lead').value=st.lead;if(!$('lead').value)$('lead').value=st.lead='shown';if(!N||!['grid','chart','err'].includes(st.view))st.view='grid';if(!['ecmwf','rdps'].includes(st.model))st.model='ecmwf';if(!['24','72','168'].includes(st.span))st.span='72';
+  seg('view','view',show);seg('model','model',show);seg('span','span',show);$('only').onchange=grid;$('apt').onchange=e=>{st.apt=e.target.value;show()};$('lead').onchange=e=>{st.lead=e.target.value;show()};$('who').onchange=e=>{st.who=e.target.value;show()};
+  const go=d=>{st.apt=K[(K.indexOf(st.apt)+d+K.length)%K.length];show()};$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(show,150)});show()
+}catch(e){$('sub').textContent='The data could not be loaded ('+e.message+'). Try again in a few minutes.';console.error(e)}})();
+</script></body></html>
