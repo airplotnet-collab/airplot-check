@@ -12,7 +12,7 @@ select,.nav{background:var(--pan);color:var(--tx);border:1px solid var(--bd);bor
 .sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}.sw input{appearance:none;width:44px;height:26px;border-radius:13px;background:#3a4450;position:relative;margin:0;cursor:pointer}.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}.sw input:checked{background:#3d9a40}.sw input:checked::after{left:21px}
 .key{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--mu);font-size:13px}.key b{display:inline-block;padding:1px 8px;border-radius:4px;color:#0d1117;font-size:12px}.key svg{vertical-align:middle;margin-right:5px}
 #read{background:var(--pan);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;min-height:66px;margin:12px 0;font-size:14px}#read small{display:block;color:var(--mu);font:12px/1.4 ui-monospace,Menlo,monospace;margin-top:4px;overflow-wrap:anywhere}
-.scroll{overflow-x:auto;padding:2px;margin:0 -2px}.pick{display:flex;gap:8px;align-items:center;max-width:100%;min-width:0}.grid{display:grid;gap:3px;min-width:640px;font-size:12px;align-items:center}.grid .h{color:var(--mu);text-align:center}.grid .a{position:sticky;left:0;z-index:1;background:var(--bg)!important;min-height:26px;font-weight:600;background:none;border:0;color:var(--tx);font-size:13px;text-align:left;padding:4px 0;cursor:pointer;text-decoration:underline dotted #55606c}
+.scroll{overflow-x:auto;padding:2px;margin:0 -2px}.pick{display:flex;gap:8px;align-items:center;max-width:100%;min-width:0}.grid{display:grid;gap:3px;min-width:680px;font-size:12px;align-items:center}.grid .h{color:var(--mu);text-align:center}.grid .a small{display:block;font-weight:400;font-size:11px;line-height:1.2;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(min-width:761px){.grid .a small{display:inline;font-size:13px;margin-left:8px}.grid .a{white-space:nowrap}}.grid .r{grid-column:1/-1;font-size:14px;font-weight:600;padding:12px 0 2px}.grid .r span{position:sticky;left:0}.grid .r small{color:var(--mu);font-weight:400;font-size:13px;margin-left:8px}.grid .a{position:sticky;left:0;z-index:1;background:var(--bg)!important;min-height:26px;font-weight:600;background:none;border:0;color:var(--tx);font-size:13px;text-align:left;padding:4px 0;cursor:pointer;overflow:hidden}.grid .a:hover{text-decoration:underline}
 .c{display:grid;grid-template-columns:1fr 18px 1fr;border:0;padding:0;height:26px;border-radius:4px;overflow:hidden;background:#0b0e13;cursor:pointer;font:600 11px system-ui,sans-serif;color:#0d1117}.c span,.c i{display:flex;align-items:center;justify-content:center;font-style:normal}.c i{color:#fff;font-size:12px}.c.ok{opacity:.38}.c.off{box-shadow:0 0 0 2px #fff}.c.hide{visibility:hidden}
 .V{background:var(--V)}.M{background:var(--M)}.I{background:var(--I)}.L{background:var(--L)}.none{color:#55606c;text-align:center}
 .pan{background:var(--pan);border:1px solid var(--bd);border-radius:10px;padding:12px 12px 6px;margin:10px 0}.pan h2{font-size:15px;margin:0}.pan p{margin:0 0 4px;color:var(--mu);font-size:13px}.pan svg{display:block;width:100%;touch-action:pan-y}
@@ -23,6 +23,7 @@ select,.nav{background:var(--pan);color:var(--tx);border:1px solid var(--bd);bor
 <div class="row"><div class="seg" id="view" role="group" aria-label="View"><button data-v="grid">Grid</button><button data-v="chart">Chart</button><button data-v="err">Error by forecast hour</button></div>
 <div class="seg" id="model" role="group" aria-label="Model"><button data-v="ecmwf">ECMWF</button><button data-v="rdps">RDPS</button></div></div>
 
+<div class="row" id="whoRow"><label>Airports <select id="who"></select></label></div>
 <section id="grid"><div class="row"><label class="sw"><input type="checkbox" id="only"> Only the mismatches</label><span id="cnt" style="color:var(--mu)"></span></div>
 <div class="key"><b class="V">VFR</b><b class="M">MVFR</b><b class="I">IFR</b><b class="L">LIFR</b><span>Left: model. Right: METAR.</span><span>&#9650; model too high, the weather was worse</span><span>&#9660; model too low</span></div>
 <div id="read" aria-live="polite">Tap a box to see the ceiling, visibility, wind and METAR. Tap an airport for its chart.</div><div class="scroll"><div class="grid" id="g"></div></div></section>
@@ -33,7 +34,7 @@ select,.nav{background:var(--pan);color:var(--tx);border:1px solid var(--bd);bor
 <div class="key" id="ckey"></div><div id="cread" style="min-height:44px;margin-top:8px;font-size:14px" aria-live="polite"></div>
 <div class="pan"><h2>Flight category</h2><svg id="s1"></svg></div><div class="pan"><h2>Ceiling <span style="color:var(--mu);font-weight:400">ft above the ground</span></h2><svg id="s2"></svg></div><div class="pan"><h2>Visibility <span style="color:var(--mu);font-weight:400">SM</span></h2><svg id="s3"></svg></div></section>
 
-<section id="err" hidden><div class="row"><label>Airports <select id="who"></select></label></div><div class="warn" id="few"></div><div class="key" id="ekey"></div><div id="eread" style="min-height:24px;margin:8px 0;font-size:14px" aria-live="polite"></div>
+<section id="err" hidden><div class="warn" id="few"></div><div class="key" id="ekey"></div><div id="eread" style="min-height:24px;margin:8px 0;font-size:14px" aria-live="polite"></div>
 <div class="two"><div class="pan"><h2>Wrong flight category</h2><p>% of hours. Lower is better.</p><svg id="e1"></svg></div><div class="pan"><h2>Bad weather missed</h2><p>% of hours below VFR that were forecast as VFR</p><svg id="e2"></svg></div>
 <div class="pan"><h2>Ceiling error</h2><p>Average, ft, when there was or should have been a ceiling below 5,000 ft</p><svg id="e3"></svg></div><div class="pan"><h2>Visibility error</h2><p>Average, SM, when it was or should have been below 6 SM</p><svg id="e4"></svg></div></div></section>
 
@@ -52,13 +53,17 @@ const svg=(id,w,h,inner)=>{const e=$(id);e.setAttribute('viewBox',`0 0 ${w} ${h}
 const tx=(x,y,s,a='middle',f='#9aa5b1',z=12)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${f}" font-size="${z}">${s}</text>`;
 const key=(c,t,d)=>`<span><svg width="26" height="10"><path d="M1 5H25" stroke="${c}" stroke-width="2.5" ${d?`stroke-dasharray="${d}"`:''}/></svg>${t}</span>`;
 
+// which airports: all, one region ("r:Europe"), the small islands, or one airport
+const ISL=/island/i,pick=a=>st.who==='all'||(st.who==='islands'?ISL.test(C.airports[a]?.why||''):st.who.startsWith('r:')?C.airports[a]?.region===st.who.slice(2):a===st.who);
 // ---------- grid ----------
 function grid(){
-  const g=$('g'),l=rows.filter(r=>r.model===st.model),T=[...new Set(l.map(r=>r.time))].sort(),A=Object.keys(C.airports).filter(a=>l.some(r=>r.airport===a)),by=new Map(l.map(r=>[r.airport+r.time,r])),only=$('only').checked;
-  g.style.gridTemplateColumns=`52px repeat(${T.length},minmax(84px,1fr))`;g.replaceChildren();const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-  g.append(el('div'));T.forEach(t=>{const d=new Date(t);g.append(el('div','h',z(d)+' '+day(d)))});let ok=0,hi=0,lo=0;
-  for(const a of A){const cells=T.map(t=>by.get(a+t));cells.forEach(r=>{if(r)r.match==='yes'?ok++:r.match==='too high'?hi++:lo++});if(only&&!cells.some(r=>r&&r.match!=='yes'))continue;
-    const b=el('button','a',a);b.title=C.airports[a].name;b.onclick=()=>{st.apt=a;st.view='chart';show()};g.append(b);
+  const g=$('g'),l=rows.filter(r=>r.model===st.model),T=[...new Set(l.map(r=>r.time))].sort(),have=new Set(l.map(r=>r.airport)),A=Object.keys(C.airports).filter(a=>have.has(a)&&pick(a)),by=new Map(l.map(r=>[r.airport+r.time,r])),only=$('only').checked;
+  g.style.gridTemplateColumns=`${innerWidth>760?'minmax(190px,auto)':'86px'} repeat(${T.length},minmax(84px,1fr))`;g.replaceChildren();const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  g.append(el('div'));T.forEach(t=>{const d=new Date(t);g.append(el('div','h',z(d)+' '+day(d)))});let ok=0,hi=0,lo=0,reg='',regEl=null,ro=0,rn=0;
+  for(const a of A){const cells=T.map(t=>by.get(a+t)),rg=C.airports[a].region;if(rg!==reg){reg=rg;regEl=null;ro=rn=0}cells.forEach(r=>{if(r)r.match==='yes'?ok++:r.match==='too high'?hi++:lo++});for(const r of cells)if(r){rn++;if(r.match==='yes')ro++}
+    if(only&&!cells.some(r=>r&&r.match!=='yes')){if(regEl)regEl.textContent=`${ro} of ${rn} match`;continue}
+    if(!regEl){const h=el('div','r'),s=el('span','',rg);regEl=el('small');s.append(regEl);h.append(s);g.append(h)}regEl.textContent=`${ro} of ${rn} match`;
+    const b=el('button','a',a);b.append(el('small','',C.airports[a].name));b.title=C.airports[a].name;b.setAttribute('aria-label',a+' '+C.airports[a].name+': open its chart');b.onclick=()=>{st.apt=a;st.view='chart';show()};g.append(b);
     cells.forEach((r,i)=>{if(!r){g.append(el('div','none','-'));return}const m=r.match,c=el('button','c '+(m==='yes'?'ok':'off')+(only&&m==='yes'?' hide':''));
       c.append(el('span',L1[r.model_cat],r.model_cat),el('i','',m==='yes'?'=':m==='too high'?'▲':'▼'),el('span',L1[r.metar_cat],r.metar_cat));c.setAttribute('aria-label',`${a} ${z(new Date(T[i]))}: model ${r.model_cat}, METAR ${r.metar_cat}, ${m==='yes'?'match':m}`);
       c.onclick=c.onmouseenter=c.onfocus=()=>{$('read').innerHTML=`<b>${a} ${z(new Date(r.time))}</b> ${esc(C.airports[a].name)}<br>Model: <b>${r.model_cat}</b>, ${ceil(r.model_ceil_ft)}, ${vis(r.model_vis_sm)}, wind ${esc(r.model_wind)} (run ${z(new Date(r.run))}, hour ${r.hours_after_run})<br>METAR: <b>${r.metar_cat}</b>, ${ceil(r.metar_ceil_ft)}, ${vis(r.metar_vis_sm)}, wind ${esc(r.metar_wind)}${r.taf_cat?`<br>TAF: <b>${r.taf_cat}</b>${r.taf_worst!==r.taf_cat?', at worst '+r.taf_worst:''}`:''}<small>${esc(r.metar)}</small>`};g.append(c)})}
@@ -89,9 +94,8 @@ function chart(){
   const last=mo[mo.length-1]||me[me.length-1];if(last)at(last[0])}
 
 // ---------- error by forecast hour ----------
-const ISL=/island/i;
 function err(){
-  const I=Object.fromEntries(S.sums.map((k,i)=>[k,i])),pick=a=>st.who==='all'||(st.who==='canada'?a[0]==='C':st.who==='islands'?ISL.test(C.airports[a]?.why||''):st.who==='other'?a[0]!=='C'&&!ISL.test(C.airports[a]?.why||''):a===st.who);
+  const I=Object.fromEntries(S.sums.map((k,i)=>[k,i]));
   const bins=m=>{const out=[];for(const a in S.models[m]||{})if(pick(a))S.models[m][a].forEach((v,k)=>{if(!v)return;const b=Math.floor(k/2),o=out[b]||=S.sums.map(()=>0);v.forEach((n,i)=>o[i]+=n)});return out}; // 6 hours together: 0+3, 6+9 ...
   const E=bins('ecmwf'),D=bins('rdps'),r=(a,b,f=1)=>v=>v&&v[I[b]]>=MIN?v[I[a]]/v[I[b]]*f:null,MIN=12,wrong=(p)=>v=>v&&v[I[p+'n']]>=MIN?100-100*v[I[p+'right']]/v[I[p+'n']]:null;
   const n=E.reduce((s,v)=>s+(v?v[I.n]:0),0),far=E.reduce((m,v,i)=>v&&v[I.n]>=MIN?i*6+3:m,0),days=S.days;
@@ -111,13 +115,13 @@ function err(){
   if(!$('eread').textContent)$('eread').textContent='Move over a chart to read the values. Each point joins two forecast hours, 3 hours apart.'}
 
 // ---------- start ----------
-function show(){for(const v of['grid','chart','err'])$(v).hidden=v!==st.view;$('model').hidden=st.view==='err';document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));$('apt').value=st.apt;keep();if(st.view==='grid')grid();if(st.view==='chart')chart();if(st.view==='err')err()}
+function show(){for(const v of['grid','chart','err'])$(v).hidden=v!==st.view;$('model').hidden=st.view==='err';$('whoRow').hidden=st.view==='chart';document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));$('apt').value=st.apt;keep();if(st.view==='grid')grid();if(st.view==='chart')chart();if(st.view==='err')err()}
 function readCsv(t){const L=t.trim().split('\n'),h=L[0].split(',');return L.slice(1).map(l=>{const m=l.match(/^(.*),"(.*)"$/),v=m[1].split(',').concat(m[2]);return Object.fromEntries(h.map((k,i)=>[k,v[i]]))})}
 (async()=>{try{
   const[a,b,c]=await Promise.all([get('latest.csv').then(r=>r.text()),get('chart.json').then(r=>r.json()),get('score.json').then(r=>r.json())]);rows=readCsv(a);C=b;S=c;
   const m=new Date(C.made),old=Date.now()-m>8*36e5;$('sub').innerHTML=`Airplot's forecast chart against the real METARs, at ${Object.keys(C.airports).length} airports. Updated ${z(m).slice(0,2)}:${String(m.getUTCMinutes()).padStart(2,'0')}Z ${day(m)}.`+(old?' <b style="color:#f3d79a">No update for a while: the saver may have stopped.</b>':'');
-  const K=Object.keys(C.airports);if(!K.includes(st.apt))st.apt=K[0];$('apt').innerHTML=K.map(k=>`<option value="${k}">${k} ${esc(C.airports[k].name)}</option>`).join('');
-  $('who').innerHTML='<option value="all">All airports</option><option value="canada">Canada</option><option value="islands">Small islands</option><option value="other">Other large airports</option>'+K.map(k=>`<option value="${k}">${k} ${esc(C.airports[k].name)}</option>`).join('');$('who').value=st.who;if(!$('who').value)$('who').value=st.who='all';$('lead').value=st.lead;if(!$('lead').value)$('lead').value=st.lead='shown';if(!N||!['grid','chart','err'].includes(st.view))st.view='grid';if(!['ecmwf','rdps'].includes(st.model))st.model='ecmwf';if(!['24','72','168'].includes(st.span))st.span='72';
+  const K=Object.keys(C.airports);if(!K.includes(st.apt))st.apt=K[0];const G=[...new Set(K.map(k=>C.airports[k].region))],groups=G.map(g=>`<optgroup label="${esc(g)}">`+K.filter(k=>C.airports[k].region===g).map(k=>`<option value="${k}">${k} ${esc(C.airports[k].name)}</option>`).join('')+'</optgroup>').join('');$('apt').innerHTML=groups;
+  $('who').innerHTML=`<option value="all">All ${K.length} airports</option><optgroup label="One region">`+G.map(g=>`<option value="r:${esc(g)}">${esc(g)} (${K.filter(k=>C.airports[k].region===g).length})</option>`).join('')+`<option value="islands">All small islands (${K.filter(k=>ISL.test(C.airports[k].why)).length})</option></optgroup>`+groups;$('who').value=st.who;if(!$('who').value)$('who').value=st.who='all';$('lead').value=st.lead;if(!$('lead').value)$('lead').value=st.lead='shown';if(!N||!['grid','chart','err'].includes(st.view))st.view='grid';if(!['ecmwf','rdps'].includes(st.model))st.model='ecmwf';if(!['24','72','168'].includes(st.span))st.span='72';
   seg('view','view',show);seg('model','model',show);seg('span','span',show);$('only').onchange=grid;$('apt').onchange=e=>{st.apt=e.target.value;show()};$('lead').onchange=e=>{st.lead=e.target.value;show()};$('who').onchange=e=>{st.who=e.target.value;show()};
   const go=d=>{st.apt=K[(K.indexOf(st.apt)+d+K.length)%K.length];show()};$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(show,150)});show()
 }catch(e){$('sub').textContent='The data could not be loaded ('+e.message+'). Try again in a few minutes.';console.error(e)}})();

@@ -1,25 +1,129 @@
-icao,lat,lon,elev_ft,name,why
-CYYT,47.6186,-52.7519,461,St. John's International Airport,fog off the cold sea
-CYHZ,44.8808,-63.5086,477,Halifax / Stanfield International Airport,sea fog and winter storms
-CYYZ,43.6759,-79.6294,569,Toronto Pearson International Airport,lake cloud and snow
-CYWG,49.9100,-97.2399,783,Winnipeg / James Armstrong Richardson International Airport,open prairie
-CYYC,51.1188,-114.0099,3557,Calgary International Airport,foothills; high ground
-CYEG,53.3097,-113.5800,2373,Edmonton International Airport,winter ice fog
-CYLW,49.9561,-119.3780,1421,Kelowna International Airport,low cloud trapped in a valley
-CYKA,50.7030,-120.4486,1133,Kamloops John Moose Fulton Field Regional Airport,dry mountain valley
-CYXS,53.8843,-122.6666,2267,Prince George (International) Airport,valley fog
-CYVR,49.1939,-123.1840,14,Vancouver International Airport,coastal fog and rain
-CYZF,62.4628,-114.4400,675,Yellowknife International Airport,northern cold
-CYFB,63.7564,-68.5558,110,Iqaluit Airport,Arctic blizzards
-KSFO,37.6198,-122.3748,13,San Francisco International Airport,marine low cloud
-KDEN,39.8600,-104.6738,5431,Denver International Airport,cloud pushed up the slope
-EGLL,51.4707,-0.4599,83,London Heathrow Airport,winter fog
-VHHH,22.3118,113.9149,28,Hong Kong International Airport,humid coast; typhoons
-NFFN,-17.7618,177.4378,59,Nadi International Airport,Pacific island
-NVVV,-17.6993,168.3200,70,Bauerfield International Airport,Pacific island
-NSFA,-13.8300,-172.0080,58,Faleolo International Airport,Pacific island
-AGGH,-9.4280,160.0550,28,Honiara International Airport,Pacific island; tropical storms
-TBPB,13.0747,-59.4910,169,Grantley Adams International Airport,Caribbean island
-TKPK,17.3108,-62.7191,170,Robert L. Bradshaw International Airport,Caribbean island; hills
-FIMP,-20.4302,57.6836,186,Sir Seewoosagur Ramgoolam International Airport,Indian Ocean island
-FSIA,-4.6743,55.5218,10,Seychelles International Airport,Indian Ocean island; steep hills
+icao,lat,lon,elev_ft,name,region,why
+CYYT,47.6186,-52.7519,461,St. John's,Canada,fog off the cold sea
+CYHZ,44.8808,-63.5086,477,Halifax,Canada,sea fog and winter storms
+CYUL,45.4678,-73.7423,118,Montreal Trudeau,Canada,river valley; freezing rain
+CYYZ,43.6759,-79.6294,569,Toronto Pearson,Canada,lake cloud and snow
+CYWG,49.9100,-97.2399,783,Winnipeg,Canada,open prairie
+CYYC,51.1188,-114.0099,3557,Calgary,Canada,foothills; high ground
+CYEG,53.3097,-113.5800,2373,Edmonton,Canada,winter ice fog
+CYLW,49.9561,-119.3780,1421,Kelowna,Canada,low cloud trapped in a valley
+CYKA,50.7030,-120.4486,1133,Kamloops,Canada,dry mountain valley
+CYXS,53.8843,-122.6666,2267,Prince George,Canada,valley fog
+CYVR,49.1939,-123.1840,14,Vancouver,Canada,coastal fog and rain
+CYZF,62.4628,-114.4400,675,Yellowknife,Canada,northern cold
+CYFB,63.7564,-68.5558,110,Iqaluit,Canada,Arctic blizzards
+KJFK,40.6394,-73.7793,13,New York JFK,USA,coastal storms and sea fog
+KATL,33.6367,-84.4281,1026,Atlanta,USA,low cloud and thunderstorms
+KMIA,25.7960,-80.2898,8,Miami,USA,humid coast; showers
+KORD,41.9786,-87.9048,680,Chicago O'Hare,USA,lake cloud and snow
+KDFW,32.8968,-97.0380,607,Dallas Fort Worth,USA,plains; thunderstorms
+KDEN,39.8600,-104.6738,5431,Denver,USA,cloud pushed up the slope
+KLAX,33.9425,-118.4080,125,Los Angeles,USA,marine low cloud
+KSFO,37.6198,-122.3748,13,San Francisco,USA,marine low cloud
+KSEA,47.4479,-122.3103,433,Seattle Tacoma,USA,coastal rain and low cloud
+PANC,61.1790,-149.9926,152,Anchorage,USA,northern coast
+MMMX,19.4358,-99.0703,7316,Mexico City,Mexico / Central America / Caribbean,high ground; smog
+MROC,9.9939,-84.2088,3021,San Jose - Costa Rica,Mexico / Central America / Caribbean,mountain valley; trade wind cloud
+MPTO,9.0714,-79.3835,135,Panama City Tocumen,Mexico / Central America / Caribbean,tropical showers
+TJSJ,18.4394,-66.0018,9,San Juan - Puerto Rico,Mexico / Central America / Caribbean,Caribbean island
+TKPK,17.3108,-62.7191,170,St. Kitts,Mexico / Central America / Caribbean,Caribbean island; hills
+TBPB,13.0747,-59.4910,169,Barbados,Mexico / Central America / Caribbean,Caribbean island
+SKBO,4.7016,-74.1469,8361,Bogota,South America,high ground; fog
+SVMI,10.6022,-66.9912,234,Caracas,South America,coast below high mountains
+SEQM,-0.1254,-78.3543,7841,Quito,South America,high ground; fog
+SPJC,-12.0219,-77.1143,113,Lima,South America,coastal low cloud
+SLVR,-17.6448,-63.1354,1224,Santa Cruz - Bolivia,South America,edge of the Amazon
+SCEL,-33.3903,-70.7947,1555,Santiago,South America,valley fog
+SAEZ,-34.8222,-58.5358,67,Buenos Aires Ezeiza,South America,winter fog
+SUMU,-34.8356,-56.0265,105,Montevideo,South America,coastal fog
+SBGR,-23.4313,-46.4700,2461,Sao Paulo Guarulhos,South America,low cloud and fog
+SBGL,-22.8100,-43.2506,28,Rio de Janeiro Galeao,South America,humid coast
+SBBR,-15.8692,-47.9208,3497,Brasilia,South America,thunderstorms
+EGLL,51.4707,-0.4599,83,London Heathrow,Europe,winter fog
+EGCC,53.3494,-2.2795,257,Manchester,Europe,rain and low cloud
+EIDW,53.4287,-6.2621,242,Dublin,Europe,Atlantic showers
+BIKF,63.9850,-22.6056,171,Reykjavik Keflavik,Europe,Atlantic storms
+LFPG,49.0090,2.5541,392,Paris Charles de Gaulle,Europe,winter fog and low cloud
+EHAM,52.3086,4.7639,-11,Amsterdam Schiphol,Europe,low cloud and fog off the sea
+EDDF,50.0267,8.5584,364,Frankfurt,Europe,winter low cloud
+EDDM,48.3538,11.7861,1487,Munich,Europe,radiation fog
+LSZH,47.4581,8.5481,1417,Zurich,Europe,winter fog
+LOWW,48.1103,16.5697,600,Vienna,Europe,winter low cloud
+LEMD,40.4934,-3.5722,1998,Madrid,Europe,high plateau
+LEBL,41.2971,2.0785,12,Barcelona,Europe,Mediterranean coast
+LPPT,38.7813,-9.1359,374,Lisbon,Europe,Atlantic coast
+LIRF,41.8045,12.2520,13,Rome Fiumicino,Europe,Mediterranean coast
+LGAV,37.9364,23.9445,308,Athens,Europe,Mediterranean coast
+LTFM,41.2749,28.7321,325,Istanbul,Europe,Black Sea low cloud and fog
+EPWA,52.1657,20.9671,362,Warsaw,Europe,winter low cloud and fog
+EKCH,55.6179,12.6560,17,Copenhagen,Europe,coastal fog and low cloud
+ENGM,60.1939,11.1004,681,Oslo Gardermoen,Europe,freezing fog
+ESSA,59.6485,17.9288,137,Stockholm Arlanda,Europe,winter low cloud and fog
+EFHK,60.3184,24.9633,179,Helsinki,Europe,winter low cloud
+HECA,30.1115,31.3967,322,Cairo,Africa,desert; dust and morning fog
+DTTA,36.8510,10.2272,22,Tunis,Africa,Mediterranean coast
+DAAG,36.6939,3.2145,82,Algiers,Africa,Mediterranean coast
+GMMN,33.3675,-7.5900,656,Casablanca,Africa,Atlantic coast fog
+GOBD,14.6709,-17.0728,290,Dakar,Africa,desert dust
+DGAA,5.6052,-0.1668,205,Accra,Africa,desert dust and tropical storms
+HAAB,8.9779,38.7993,7630,Addis Ababa,Africa,high ground
+HKJK,-1.3189,36.9282,5330,Nairobi,Africa,high ground; morning low cloud
+HTDA,-6.8735,39.2073,182,Dar es Salaam,Africa,tropical coast
+FVRG,-17.9318,31.0928,4887,Harare,Africa,high ground; thunderstorms
+FAOR,-26.1401,28.2468,5558,Johannesburg,Africa,high ground; thunderstorms
+FACT,-33.9740,18.6043,151,Cape Town,Africa,sea fog
+OMDB,25.2498,55.3710,62,Dubai,Middle East,desert; haze and winter fog
+OMAA,24.4410,54.6492,88,Abu Dhabi,Middle East,desert; haze and winter fog
+OTHH,25.2731,51.6081,13,Doha Hamad,Middle East,desert; haze and fog
+OERK,24.9576,46.6988,2049,Riyadh,Middle East,desert dust
+OEJN,21.6802,39.1574,48,Jeddah,Middle East,Red Sea coast; dust
+OKKK,29.2245,47.9698,206,Kuwait,Middle East,desert dust
+OJAI,31.7226,35.9932,2395,Amman,Middle East,high ground; fog
+LLBG,32.0114,34.8867,135,Tel Aviv,Middle East,Mediterranean coast
+OIIE,35.4161,51.1522,3305,Tehran,Middle East,smog below mountains
+VHHH,22.3118,113.9149,28,Hong Kong,Asia,humid coast; typhoons
+ZGGG,23.3924,113.2990,50,Guangzhou,Asia,humid south China; low cloud
+ZSPD,31.1434,121.8050,13,Shanghai Pudong,Asia,coastal low cloud and haze
+ZBAA,40.0773,116.5967,116,Beijing Capital,Asia,dry winters; haze
+RCTP,25.0777,121.2330,106,Taipei Taoyuan,Asia,winter monsoon cloud
+RJTT,35.5497,139.7870,35,Tokyo Haneda,Asia,sea air and summer rain
+RJAA,35.7686,140.3887,141,Tokyo Narita,Asia,fog and low cloud
+RJBB,34.4273,135.2440,26,Osaka Kansai,Asia,inland sea coast
+RKSI,37.4691,126.4510,23,Seoul Incheon,Asia,sea fog
+RPLL,14.5086,121.0200,75,Manila,Asia,monsoon rain; typhoons
+VVTS,10.8188,106.6520,33,Ho Chi Minh City,Asia,monsoon rain
+VTBS,13.6811,100.7470,5,Bangkok Suvarnabhumi,Asia,tropical showers; haze
+WMKK,2.7456,101.7100,69,Kuala Lumpur,Asia,tropical thunderstorms
+WSSS,1.3502,103.9940,22,Singapore Changi,Asia,tropical thunderstorms
+WIII,-6.1256,106.6560,34,Jakarta,Asia,tropical thunderstorms; haze
+WADD,-8.7484,115.1671,14,Bali Denpasar,Asia,tropical showers
+VIDP,28.5556,77.0952,777,Delhi,Asia,winter fog and smog
+VABB,19.0887,72.8679,39,Mumbai,Asia,monsoon rain; smoke haze
+VOBL,13.1979,77.7063,3000,Bengaluru,Asia,morning fog
+VCBI,7.1808,79.8841,30,Colombo,Asia,tropical showers
+VNKT,27.6966,85.3591,4390,Kathmandu,Asia,high valley fog
+VGHS,23.8433,90.3978,30,Dhaka,Asia,haze and fog
+OPKC,24.9065,67.1608,100,Karachi,Asia,desert coast; haze
+UAAA,43.3543,77.0428,2234,Almaty,Asia,winter fog and smog
+YSSY,-33.9461,151.1770,21,Sydney,Australia and New Zealand,coastal showers
+YMML,-37.6707,144.8379,434,Melbourne,Australia and New Zealand,fast weather changes
+YBBN,-27.3842,153.1170,13,Brisbane,Australia and New Zealand,coastal storms
+YPPH,-31.9403,115.9670,67,Perth,Australia and New Zealand,dry; coastal low cloud
+YPDN,-12.4150,130.8818,103,Darwin,Australia and New Zealand,monsoon thunderstorms
+NZAA,-37.0120,174.7863,23,Auckland,Australia and New Zealand,sea showers
+NZWN,-41.3268,174.8069,41,Wellington,Australia and New Zealand,strong wind; low cloud
+NZCH,-43.4890,172.5321,123,Christchurch,Australia and New Zealand,low cloud off the sea
+PHNL,21.3184,-157.9257,13,Honolulu,Pacific and Indian Ocean islands,Pacific island; trade winds
+PGUM,13.4850,144.7973,298,Guam,Pacific and Indian Ocean islands,Pacific island; typhoons
+NFFN,-17.7618,177.4378,59,Nadi - Fiji,Pacific and Indian Ocean islands,Pacific island
+NVVV,-17.6993,168.3200,70,Port Vila - Vanuatu,Pacific and Indian Ocean islands,Pacific island
+NSFA,-13.8300,-172.0080,58,Apia - Samoa,Pacific and Indian Ocean islands,Pacific island
+AGGH,-9.4280,160.0550,28,Honiara - Solomon Islands,Pacific and Indian Ocean islands,Pacific island; tropical storms
+NTAA,-17.5535,-149.6069,5,Tahiti,Pacific and Indian Ocean islands,Pacific island
+FIMP,-20.4302,57.6836,186,Mauritius,Pacific and Indian Ocean islands,Indian Ocean island
+FSIA,-4.6743,55.5218,10,Seychelles,Pacific and Indian Ocean islands,Indian Ocean island; steep hills
+SCRM,-62.1910,-58.9867,147,King George Island (Frei),Antarctica,research airfield; low cloud and snow
+SAWB,-64.2383,-56.6308,760,Marambio,Antarctica,research airfield; low cloud and snow
+NZWD,-77.8674,167.0570,68,Williams Field - McMurdo,Antarctica,research airfield on ice
+NZFX,-77.9564,166.7667,18,Phoenix Airfield - McMurdo,Antarctica,research airfield on ice
+NZSP,-90.0000,-1.0000,9300,South Pole,Antarctica,research airfield; 9,300 ft ice

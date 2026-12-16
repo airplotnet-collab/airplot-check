@@ -8,7 +8,7 @@ The same as a table: [data/match/latest.csv](data/match/latest.csv), the last 24
 
 - Runs by itself every 3 hours: **Actions > Save forecasts and METARs**. Use **Run workflow** to start it by hand.
 - What the last run did: [data/status.json](data/status.json)
-- Airports: [airports.csv](airports.csv). Add a line to add one (4-letter ICAO code, latitude, longitude). Nothing else needs to change.
+- Airports: [airports.csv](airports.csv). 128, in 11 regions, at least 5 on every continent. Add a line to add one (4-letter ICAO code, latitude, longitude, elevation, name, region, reason). Nothing else needs to change: the next run reads the newest forecast again for the new ones.
 
 | File | What is in it |
 |---|---|
@@ -31,7 +31,10 @@ How the errors are counted: no ceiling, or one above 6,500 ft, counts as 6,500 f
 
 After a rule changes, `node match.mjs all` makes every day again.
 
-`read.mjs` is TAF Map's own METAR and TAF reading code, copied from `wxmap.html`.
+`read.mjs` is TAF Map's own METAR and TAF reading code, copied from `wxmap.html`, with three corrections: the trend at the end of a METAR (TEMPO, BECMG) is not read as the weather now, INTER in a TAF is read like TEMPO, and the T / Q numbers at the end of some TAFs are left out.
+
+The model does not know about smoke, dust or smog. Where the visibility is often low because of them (Delhi, Mumbai, Dhaka, Dubai, Tehran, West Africa), expect misses that are not the ceiling or fog rules' fault.
+
 `chart.mjs` is the forecast chart's own code, copied from `wxmap.html`. If the ceiling, visibility or category rules change there, copy them here too. The raw values are saved, so older forecasts can be scored again with new rules.
 
 Model data: ECMWF open data (CC BY 4.0), modified; Environment and Climate Change Canada RDPS (Open Government Licence - Canada). Reports: aviationweather.gov (NOAA).

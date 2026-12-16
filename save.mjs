@@ -14,6 +14,7 @@ import * as C from './chart.mjs';
 const AWC = 'https://aviationweather.gov/api/data/', UA = { 'User-Agent': 'airplot-model-check (airplotnet@gmail.com)' };
 const HOURS = 15;      // METARs: look back further than the 3 h between two runs, so a missed run leaves no hole
 const BATCH = 4;       // airports per request (the server limits how many reports one answer holds)
+const DIGITS = { z1000: 0, z925: 0, z850: 0, z700: 0, cape: 0, hcc: 0, gust: 0, t925: 1, t850: 1, t700: 1, tcc: 1, lcc: 1, mcc: 1, r1000: 1, r925: 1, r850: 1, r700: 1, msl: 1, u10: 1, v10: 1 }; // decimals kept of the raw values (the others: 2)
 const RAW = ['t2','td2','tcc','lcc','mcc','hcc','tp','sf','u10','v10','gust','cape','msl','t925','t850','t700','z1000','z925','z850','z700','r1000','r925','r850','r700','tclw','vis'];
 const now = new Date(), status = { at: now.toISOString(), chart: C.CHART_VERSION, saved: [], problems: [] };
 const say = (t) => { status.saved.push(t); console.log(t); }, bad = (t) => { status.problems.push(t); console.log('PROBLEM: ' + t); };
@@ -34,16 +35,20 @@ async function saveModel(model) {
   const tag = run.toISOString().slice(0, 13).replace(/[-T]/g, ''), path = `data/fc/${tag.slice(0, 4)}/${tag.slice(4, 6)}/${model}_${tag}.json.gz`;
   let old = null; try { old = JSON.parse(gunzipSync(await readFile(path))); } catch (e) {}
   const m9 = model === 'ecmwf' ? await C.wxMeta9() : null, has9 = !!(m9 && Date.parse(m9.run) >= +run); // the 9 km set can come later than the world set
-  if (old && (old.has9 || !has9) && Object.keys(old.airports).length >= old.wanted) { console.log(`${model} ${tag}: already saved`); return; }
-  const out = { model, run: run.toISOString(), made: meta.made || null, savedAt: now.toISOString(), chart: C.CHART_VERSION, has9, wanted: 0, airports: {} };
+  const sameList = old && (old.listed || old.wanted) === airports.length, again = sameList && old.has9 === has9 ? (old.tries || 1) + 1 : 1; // a longer airports.csv: read this run again for the new ones
+  if (sameList && (old.has9 || !has9) && (Object.keys(old.airports).length >= old.wanted || again > 3)) { console.log(`${model} ${tag}: already saved`); return; }
+  const out = { model, run: run.toISOString(), made: meta.made || null, savedAt: now.toISOString(), chart: C.CHART_VERSION, has9, listed: airports.length, tries: again, wanted: 0, airports: {} };
+  const near = (x, T, lo, hi) => Math.min(hi - T, Math.floor((x - lo) / T) * T + lo), inR = (a) => !Array.isArray(meta.tiles) || meta.tiles.includes(near(a.lat, meta.tile, -90, 90) + '_' + near(a.lon, meta.tile, -180, 180));
   for (const a of airports) {
+    if (model === 'rdps' && !inR(a)) continue;                            // far outside RDPS: nothing to download
+    if (model === 'ecmwf') out.wanted++;
     try {
       const P = await tryHard(() => C.wxPoint(a.lat, a.lon));
       if (model === 'rdps' && !C.isRdps(P.meta)) continue;              // outside RDPS
-      out.wanted++;
+      if (model === 'rdps') out.wanted++;
       if (Date.parse(P.meta.run) !== +run) throw new Error('another run (' + P.meta.run + ')');
       const d = C.ecfProcess(await C.wxFromTiles(a.lat, a.lon)), raw = {};
-      for (const k of RAW) if (P.v[k]) raw[k] = round(P.v[k]);
+      for (const k of RAW) if (P.v[k]) raw[k] = round(P.v[k], DIGITS[k] ?? 2);
       out.airports[a.icao] = { res: P.meta.res, elevM: Math.round(P.elevM), steps: P.meta.steps, cat: d.cat, ceilFt: round(d.ceil, 0), visSm: round(d.vis), dir: round(d.wind_direction_10m, 0), kt: round(d.wind_speed_10m, 1), gust: round(d.wind_gusts_10m, 1), raw };
     } catch (e) { bad(`${model} ${tag} ${a.icao}: ${e.message}`); }
     C.dropTiles();                                                       // a tile is big: one airport at a time
@@ -87,7 +92,7 @@ async function reports(kind) {
     await sleep(700);
   }
   const none = airports.filter(a => !seen.has(a.icao)).map(a => a.icao);
-  if (rows.length && none.length) bad(`no ${kind} from ${none.join(' ')}`);
+  if (rows.length && none.length) { if (kind === 'metar') bad(`no metar from ${none.join(' ')}`); else say(`no taf from ${none.join(' ')}`); } // a few airfields never send a TAF
   if (!rows.length) throw new Error('nothing came back');
   say(`${kind}: ${await addLines(kind, rows)} new of ${rows.length}`);
 }

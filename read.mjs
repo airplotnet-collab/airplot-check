@@ -1,5 +1,6 @@
 // TAF Map's own METAR and TAF reading code, copied from wxmap.html (2026-12-14a), so a category here is the category the site shows.
-// One change: a TAF's month and year come from the day it was issued (REF), not from today, so old TAFs can be read too.
+// Changes, at the end of this file: a METAR is cut at its trend (NOSIG / TEMPO / BECMG: what is coming, not what is there now), a TAF's INTER group is read as TEMPO
+// (Australia and the Pacific islands), and the T / Q numbers at the end of some TAFs are left out. Also: a TAF's month and year come from the day it was issued (REF), not from today, so old TAFs can be read too.
 import { catOf } from './chart.mjs';
 let REF = new Date();
 const COVER_OKTAS = { FEW: 2, SCT: 4, BKN: 6, OVC: 8, VV: 9 };
@@ -171,5 +172,6 @@ function parseMetar(raw, st) {
 }
 function metarCeilFt(d) { const s = (d.cloudsSorted || []).find(c => /^(BKN|OVC|VV)/.test(c.code)); return s && s.val < 999 ? s.val * 100 : Infinity; }
 function categoryOf(f) { return catOf(f.ceil.v, f.vis.v); }
-export const readTaf = (raw, issued) => { REF = new Date(issued); return parseTaf(raw); };
-export { forecastAt, parseMetar, metarCeilFt, categoryOf };
+export const readTaf = (raw, issued) => { REF = new Date(issued); return parseTaf(raw.replace(/\bINTER\b/g, 'TEMPO').replace(/\sT(\sM?\d{2}){2,}\sQ(\s\d{3,4}){2,}/, '')); };
+const readMetar = (raw, st) => { const m = raw.match(/^(.*?)\s(?:NOSIG|TEMPO|BECMG)\b.*?(\sRMK\b.*)?$/s); return Object.assign(parseMetar(m ? m[1] + (m[2] || '') : raw, st), { raw }); };
+export { forecastAt, readMetar as parseMetar, metarCeilFt, categoryOf };

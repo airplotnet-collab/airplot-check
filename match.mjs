@@ -53,7 +53,7 @@ async function tafAt(icao, seen, t) { // the newest TAF people had when the run 
 const runs = []; // every saved run: {model, run, made, path}
 for (const p of await files('data/fc', '.json.gz')) { const m = p.match(/(ecmwf|rdps)_(\d{4})(\d\d)(\d\d)(\d\d)\.json\.gz$/); if (m) runs.push({ model: m[1], run: Date.UTC(+m[2], m[3] - 1, +m[4], +m[5]), path: p }); }
 const open = new Map();
-async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); r.made = Date.parse(j.made || j.savedAt); return j; }
+async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); if (!j.slim) { for (const a of Object.values(j.airports)) delete a.raw; j.slim = true; } r.made = Date.parse(j.made || j.savedAt); return j; }
 
 // ---------- side by side ----------
 async function rows(from, to) { // every run, airport and step with its hour in [from, to)
@@ -91,12 +91,13 @@ for (const p of await files('data/metar', '.csv')) {
 if (!made) console.log('no new complete day');
 
 // ---------- for the page ----------
-const COL = Object.fromEntries(HEAD.map((h, i) => [h, i])), L1 = { VFR: 'V', MVFR: 'M', IFR: 'I', LIFR: 'L' }, num = (x) => x === '' || x == null ? null : +x;
-// the last 7 days, one airport at a time. Times are hours from "t0". A point: [hour, category, ceiling ft or null, visibility SM or null]
+const COL = Object.fromEntries(HEAD.map((h, i) => [h, i])), L1 = { VFR: 'V', MVFR: 'M', IFR: 'I', LIFR: 'L' }, num = (x) => x === '' || x == null ? null : +x, T0 = Date.UTC(2026, 11, 1);
+// the last 7 days, one airport at a time. Times are hours from "t0", which never changes, so git only has to keep what is new. A point: [hour, category, ceiling ft or null, visibility SM or null]
 // shown = what the chart was showing at that hour; d1 / d2 / d3 / d4 = what it had said 1, 2, 3 or 4 days before
 {
-  const out = { made: iso(NOW), t0: iso(WEEK), airports: {} }, hr = (t) => +((t - WEEK) / H).toFixed(2);
-  for (const l of (await readFile('airports.csv', 'utf8')).trim().split(/\r?\n/).slice(1)) { const p = l.split(','); out.airports[p[0].trim()] = { name: (p[4] || '').trim(), why: p.slice(5).join(',').trim(), metar: [], taf: [], ecmwf: {}, rdps: {} }; }
+  const out = { made: iso(NOW), t0: iso(T0), airports: {} }, hr = (t) => +((t - T0) / H).toFixed(2);
+  const L = (await readFile('airports.csv', 'utf8')).trim().split(/\r?\n/).map(l => l.split(',').map(x => x.trim())), at = (p, k) => p[L[0].indexOf(k)] || '';
+  for (const p of L.slice(1)) { if (!/^[A-Z0-9]{4}$/.test(p[0])) continue; out.airports[p[0]] = { name: at(p, 'name'), region: at(p, 'region') || 'Other', why: at(p, 'why'), metar: [], taf: [], ecmwf: {}, rdps: {} }; }
   const best = new Map();
   for (const x of week) {
     const ahead = x.t - x.r.made; if (!out.airports[x.icao]) continue;
