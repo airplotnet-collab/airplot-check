@@ -21,6 +21,10 @@ jobs:
         id: save
         run: node save.mjs
         continue-on-error: true
+      - name: Match the model with the METARs and TAFs
+        id: match
+        run: node match.mjs
+        continue-on-error: true
       - name: Keep what was saved
         run: |
           git config user.name "airplot-check"
@@ -31,5 +35,5 @@ jobs:
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
           exit 1
       - name: Tell me if something important was missing
-        if: steps.save.outcome == 'failure'
+        if: steps.save.outcome == 'failure' || steps.match.outcome == 'failure'
         run: cat data/status.json; exit 1
