@@ -1,11 +1,12 @@
 {
- "at": "2026-12-19T05:29:36.868Z",
+ "at": "2026-12-19T12:34:09.707Z",
  "chart": "2026-12-14a",
  "saved": [
-  "ecmwf run 2026121812Z: 128 airports, 9 km where there is",
-  "metar: 1399 new of 2942",
+  "ecmwf run 2026121900Z: 128 airports, 9 km where there is",
+  "rdps run 2026121906Z: 23 airports",
+  "metar: 1433 new of 2962",
   "no taf from VNKT SCRM",
-  "taf: 122 new of 126"
+  "taf: 124 new of 126"
  ],
  "problems": []
 }
