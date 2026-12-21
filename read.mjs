@@ -112,7 +112,7 @@ function forecastAt(taf, t) {
         cands.push({ src: g.type === 'TEMPO' ? 'T' : 'PROB', label: g.type, e: merged, only: g.e, gi: mGi });
     });
     const out = worstOf(cands);
-    out.prev = { vis: prev.vis, ceil: prev.ceil };
+    out.prev = { vis: prev.vis, ceil: prev.ceil, wx: prev.wx, wDir: prev.wDir, wSpd: prev.wSpd, wGust: prev.wGust, vrb: prev.vrb }; // (2026-12-21) + weather and wind of the main forecast, for the summary
     return out;
 }
 function parseMetar(raw, st) {

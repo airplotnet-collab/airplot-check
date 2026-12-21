@@ -17,13 +17,27 @@ select,.nav{background:var(--pan);color:var(--tx);border:1px solid var(--bd);bor
 .V{background:var(--V)}.M{background:var(--M)}.I{background:var(--I)}.L{background:var(--L)}.none{color:#55606c;text-align:center}
 .pan{background:var(--pan);border:1px solid var(--bd);border-radius:10px;padding:12px 12px 6px;margin:10px 0}.pan h2{font-size:15px;margin:0}.pan p{margin:0 0 4px;color:var(--mu);font-size:13px}.pan svg{display:block;width:100%;touch-action:pan-y}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px}.two .pan{margin:0}
+.sb{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(7,minmax(92px,1fr));gap:6px;min-width:860px}.sb>*{background:var(--pan);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}.sb .t{background:none;border:0;color:var(--mu);font-size:13px;padding:0 10px;align-self:end}
+.sb .n{border-left:4px solid var(--k)}.sb .n b{display:block;font-size:17px}.sb .n small,.sb .p small{color:var(--mu);font-size:12px;display:block;line-height:1.3}.sb .p b{font-size:25px;line-height:1.15;font-variant-numeric:tabular-nums}.sb .p em{display:none;font-style:normal;color:var(--mu);font-size:12px}
+.up b{color:#56d364}.dn b{color:#ff8a80}.big{font-size:17px;line-height:1.5;margin:12px 0}.big b{font-size:20px}
+@media(max-width:760px){.sb{grid-template-columns:repeat(3,1fr);min-width:0}.sb .t{display:none}.sb .n{grid-column:1/-1;margin-top:8px}.sb .p em{display:block}.sb .p b{font-size:22px}}
+.tb{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.tb th{color:var(--mu);font-weight:400;font-size:13px;text-align:right;padding:4px 8px}.tb td{text-align:right;padding:5px 8px;border-top:1px solid var(--bd)}.tb th:first-child,.tb td:first-child{text-align:left;padding-left:0}.tb button{background:none;border:0;color:#79b8ff;font:inherit;text-align:left;padding:2px 0;cursor:pointer}
 .warn{border-left:0;background:#2a2110;border:1px solid #6b4e12;color:#f3d79a;border-radius:8px;padding:10px 12px;font-size:14px;margin:12px 0}footer{color:var(--mu);font-size:13px;margin-top:22px}a{color:#79b8ff}[hidden]{display:none!important}
 </style></head><body><main>
 <header><h1>Model check</h1><p id="sub">Loading...</p></header>
-<div class="row"><div class="seg" id="view" role="group" aria-label="View"><button data-v="grid">Grid</button><button data-v="chart">Chart</button><button data-v="err">Error by forecast hour</button></div>
+<div class="row"><div class="seg" id="view" role="group" aria-label="View"><button data-v="sum">Summary</button><button data-v="grid">Grid</button><button data-v="chart">Chart</button><button data-v="err">Error by forecast hour</button></div>
 <div class="seg" id="model" role="group" aria-label="Model"><button data-v="ecmwf">ECMWF</button><button data-v="rdps">RDPS</button></div></div>
 
 <div class="row" id="whoRow"><label>Airports <select id="who"></select></label></div>
+<section id="sum" hidden><div class="row"><div class="seg" id="bin" role="group" aria-label="Hours ahead" style="flex-wrap:wrap"><button data-v="d1">First 24 h</button><button data-v="0">0-6 h</button><button data-v="1">6-12 h</button><button data-v="2">12-24 h</button><button data-v="3">Day 2</button><button data-v="4">Days 3-5</button></div>
+<div class="seg" id="per" role="group" aria-label="Period"><button data-v="7">Last 7 days</button><button data-v="30">Last 30 days</button></div></div>
+<label class="sw"><input type="checkbox" id="same"> Only the airports RDPS covers (compares ECMWF and RDPS fairly)</label><br><label class="sw"><input type="checkbox" id="nosm"> Leave out airports with smoke, smog, haze or dust (the model has none)</label>
+<div class="big" id="say"></div><div class="scroll"><div class="sb" id="sb"></div></div>
+<div class="key" style="margin:10px 0"><span><b style="background:#56d364">green</b> better than the Persistence fcst at the same airports by 2 points or more</span><span><b style="background:#ff8a80">red</b> worse by 2 or more</span></div>
+<div class="warn" id="sfew"></div>
+<div class="two"><div class="pan"><h2>By region</h2><p id="rgt"></p><div class="scroll"><table class="tb" id="rg"></table></div></div><div class="pan"><h2>Airports with the most wrong flight categories</h2><p id="wst"></p><div class="scroll"><table class="tb" id="ws"></table></div></div></div>
+<div class="pan"><h2>What counts as right</h2><p><b>Flight category</b>: the same category (VFR, MVFR, IFR, LIFR). <b>Ceiling</b> and <b>Visibility</b>: in the same category range, each on its own. <b>Weather</b>: dry, rain, snow or freezing precipitation, the same as the station reported in the 3 hours before. <b>Wind</b>: speed within 5 kt and direction within 30&deg;. The small number under each is only for the hours when the METAR had poor weather of that kind: ceiling 3,000 ft or lower, visibility 5 SM or less, something falling, wind 20 kt or more. <b>Bad weather caught</b>: of the hours below VFR, how many were forecast below VFR. <b>False alarms</b>: of the hours forecast below VFR, how many were VFR.</p>
+<p><b>Persistence fcst</b>: the weather stays as it was when the run reached the site. The TAF is its main forecast, without TEMPO and PROB. Both are counted at the hours of the ECMWF runs.</p></div></section>
 <section id="grid"><div class="row"><label class="sw"><input type="checkbox" id="only"> Only the mismatches</label><span id="cnt" style="color:var(--mu)"></span></div>
 <div class="key"><b class="V">VFR</b><b class="M">MVFR</b><b class="I">IFR</b><b class="L">LIFR</b><span>Left: model. Right: METAR.</span><span>&#9650; model too high, the weather was worse</span><span>&#9660; model too low</span></div>
 <div id="read" aria-live="polite">Tap a box to see the ceiling, visibility, wind and METAR. Tap an airport for its chart.</div><div class="scroll"><div class="grid" id="g"></div></div></section>
@@ -42,11 +56,11 @@ select,.nav{background:var(--pan);color:var(--tx);border:1px solid var(--bd);bor
 </main><script>
 'use strict';
 const $=id=>document.getElementById(id),N={V:'VFR',M:'MVFR',I:'IFR',L:'LIFR'},R={VFR:0,MVFR:1,IFR:2,LIFR:3},COL={V:'#3fb950',M:'#58a6ff',I:'#ff5a4d',L:'#d46cf0'},L1={VFR:'V',MVFR:'M',IFR:'I',LIFR:'L'};
-const q=new URLSearchParams(location.hash.slice(1)),st={view:q.get('view')||'grid',model:q.get('model')||'ecmwf',apt:q.get('apt')||'',lead:q.get('lead')||'shown',span:q.get('span')||'72',who:q.get('who')||'all'};
+const q=new URLSearchParams(location.hash.slice(1)),st={view:q.get('view')||'sum',bin:q.get('bin')||'d1',per:q.get('per')||'7',same:q.get('same')||'0',nosm:q.get('nosm')||'0',model:q.get('model')||'ecmwf',apt:q.get('apt')||'',lead:q.get('lead')||'shown',span:q.get('span')||'72',who:q.get('who')||'all'};
 const keep=()=>history.replaceState(null,'','#'+new URLSearchParams(st)),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=t=>String(t.getUTCHours()).padStart(2,'0')+'Z',day=t=>t.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getUTCMonth()];
 const ceil=x=>x===''||x==null?'no ceiling':Math.round(+x).toLocaleString('en')+' ft',vis=x=>x===''||x==null?'no visibility':(+x>=6?'6+':+(+x).toFixed(2))+' SM';
-let rows=[],C=null,S=null;
+let rows=[],C=null,S=null,Q=null;
 async function get(f){const r=await fetch('data/match/'+f+'?t='+Math.floor(Date.now()/3e5));if(!r.ok)throw new Error(f+': HTTP '+r.status);return r}
 function seg(id,key,f){const b=[...$(id).children],p=()=>b.forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===st[key]));b.forEach(x=>x.onclick=()=>{st[key]=x.dataset.v;p();f()});p()}
 const svg=(id,w,h,inner)=>{const e=$(id);e.setAttribute('viewBox',`0 0 ${w} ${h}`);e.setAttribute('role','img');e.innerHTML=inner};
@@ -55,6 +69,31 @@ const key=(c,t,d)=>`<span><svg width="26" height="10"><path d="M1 5H25" stroke="
 
 // which airports: all, one region ("r:Europe"), the small islands, or one airport
 const ISL=/island/i,pick=a=>st.who==='all'||(st.who==='islands'?ISL.test(C.airports[a]?.why||''):st.who.startsWith('r:')?C.airports[a]?.region===st.who.slice(2):a===st.who);
+// ---------- the quick numbers ----------
+const SRC=[['ecmwf','ECMWF','#f5a524','forecast chart'],['rdps','RDPS','#2dd4bf','forecast chart'],['taf','TAF','#b8a1ff','main forecast'],['persistence','Persistence fcst','#8b949e','the weather stays as it was']],MET=[['Flight category','cat','n'],['Ceiling','ceil','n'],['Visibility','vis','vis_n'],['Weather','wx','wx_n'],['Wind','wind','wind_n']];
+function sum(){
+  if(!Q){$('sfew').hidden=false;$('sfew').textContent='No summary saved yet. It is made by the next run of "Save forecasts and METARs".';for(const i of['say','sb','rg','ws','rgt','wst'])$(i).replaceChildren();return}
+  const I=Object.fromEntries(Q.counts.map((k,i)=>[k,i])),P=Q.periods[st.per]||{},B=st.bin==='d1'?[0,1,2]:[+st.bin],hasR=new Set((P.rdps||[]).flatMap(b=>Object.keys(b))),okA=a=>C.airports[a]&&(st.same!=='1'||hasR.has(a))&&(st.nosm!=='1'||!/smog|smoke|haze|dust/i.test(C.airports[a].why));
+  const add=(src,f)=>{const o=Q.counts.map(()=>0);o.ap=new Set();for(const b of B)for(const a in P[src]?.[b]||{})if(okA(a)&&f(a)){o.ap.add(a);P[src][b][a].forEach((v,i)=>o[i]+=v)}return o},pc=(v,a,b,min=30)=>v[I[b]]>=min?100*v[I[a]]/v[I[b]]:null,sh=x=>x==null?'-':Math.round(x)+'%';
+  const T=Object.fromEntries(SRC.map(([k])=>[k,add(k,pick)])),refs={ecmwf:T.persistence,taf:T.persistence,rdps:add('persistence',a=>T.rdps.ap.has(a)&&pick(a))},lab={d1:'the first 24 hours',0:'the first 6 hours',1:'hours 6 to 12',2:'hours 12 to 24',3:'day 2',4:'days 3 to 5'}[st.bin];
+  const cat=k=>pc(T[k],'cat_ok','n'),E=cat('ecmwf'),D=cat('rdps'),F=cat('taf'),N0=cat('persistence');
+  $('say').innerHTML=E==null?'Not enough data for this choice yet.':`In ${lab}, ECMWF has the right flight category <b>${sh(E)}</b> of the time`+(D!=null?`, RDPS <b>${sh(D)}</b>`:'')+'. '+[F!=null?`The TAF: <b>${sh(F)}</b>`:'',N0!=null?`the Persistence fcst: <b>${sh(N0)}</b>`:''].filter(Boolean).join(', ').replace(/^t/,'T')+'.';
+  let h='<div class="t"></div>'+[...MET.map(m=>m[0]),'Bad weather caught','False alarms'].map(x=>`<div class="t">${x}</div>`).join('');
+  const cell=(t,v,p,sub,low)=>{const d=v==null||p==null?0:(v-p)*(low?-1:1);return`<div class="p ${d>=2?'up':d<=-2?'dn':''}"><em>${t}</em><b>${sh(v)}</b><small>${sub}</small></div>`};
+  for(const[k,n,c,what]of SRC){const v=T[k],me=k==='persistence',ref=refs[k];h+=`<div class="n" style="--k:${c}"><b>${n}</b><small>${what}<br>${v.ap.size} airports, ${v[I.n].toLocaleString('en')} hours</small></div>`;
+    for(const[t,m,b]of MET){const w=pc(v,m+'_bad_ok',m+'_bad',20);h+=cell(t,pc(v,m+'_ok',b),me?null:pc(ref,m+'_ok',b),w==null?'&nbsp;':sh(w)+(m==='wind'?' if 20 kt+':m==='wx'?' if wet':' if poor'))}
+    const f=x=>{const y=pc(x,'hit','said',20);return y==null?null:100-y};h+=cell('Bad weather caught',pc(v,'hit','cat_bad',20),me?null:pc(ref,'hit','cat_bad',20),'below VFR')+cell('False alarms',f(v),me?null:f(ref),'lower is better',1)}
+  $('sb').innerHTML=h;
+  $('sfew').hidden=Q.days>=30;$('sfew').textContent=`Only ${Q.days} complete day${Q.days===1?'':'s'} so far${st.per==='30'&&Q.days<8?', so 30 days shows the same as 7':''}. A few points of difference mean little yet. Most hours are VFR, so also read the small numbers and "Bad weather caught".`;
+  // region and airport tables, for the model chosen
+  const nm=st.model==='rdps'?'RDPS':'ECMWF',row=(v,min)=>[['cat_ok','n'],['ceil_ok','n'],['vis_ok','vis_n'],['wx_ok','wx_n'],['wind_ok','wind_n']].map(([a,b])=>`<td>${sh(pc(v,a,b,min))}</td>`).join(''),hd='<tr><th></th><th>Category</th><th>Ceiling</th><th>Visibility</th><th>Weather</th><th>Wind</th></tr>';
+  $('rgt').textContent=nm+', '+lab+'. Tap a region to see only that one.';$('wst').textContent=nm+', '+lab+'. Tap one for its chart.';
+  const G=[...new Set(Object.values(C.airports).map(a=>a.region))].map(g=>[g,add(st.model,a=>C.airports[a].region===g)]).filter(g=>g[1][I.n]>=30);
+  $('rg').innerHTML=hd+G.map(([g,v])=>`<tr><td><button data-r="${esc(g)}">${esc(g)}</button></td>${row(v,30)}</tr>`).join('');
+  const W=Object.keys(C.airports).filter(pick).map(a=>[a,add(st.model,b=>b===a)]).filter(a=>a[1][I.n]>=20).sort((x,y)=>pc(x[1],'cat_ok','n',1)-pc(y[1],'cat_ok','n',1)).slice(0,10);
+  $('ws').innerHTML=W.length?hd+W.map(([a,v])=>`<tr><td><button data-a="${a}">${a} ${esc(C.airports[a].name)}</button></td>${row(v,10)}</tr>`).join(''):'<tr><td>Not enough data for this choice yet.</td></tr>';
+  $('rg').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.who='r:'+b.dataset.r;$('who').value=st.who;show()});$('ws').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.apt=b.dataset.a;st.view='chart';show()})}
+
 // ---------- grid ----------
 function grid(){
   const g=$('g'),l=rows.filter(r=>r.model===st.model),T=[...new Set(l.map(r=>r.time))].sort(),have=new Set(l.map(r=>r.airport)),A=Object.keys(C.airports).filter(a=>have.has(a)&&pick(a)),by=new Map(l.map(r=>[r.airport+r.time,r])),only=$('only').checked;
@@ -102,9 +141,9 @@ function err(){
   $('few').hidden=days>=60;$('few').textContent=`${days<1?'Less than one complete day':days===1?'1 complete day':days+' complete days'} of data so far (${n.toLocaleString('en')} comparisons).`+(far<114?` The lines reach hour ${far} now and grow to hour 120 over the first five days.`:'')+(days<30?' Too early to trust: wait for at least a month.':' A fair claim needs all seasons.');
   let pastTo=0;E.forEach((v,i)=>{if(v&&v[I.past]>v[I.n]/2)pastTo=i*6+6});
   const CO={e:'#f5a524',r:'#2dd4bf',n:'#8b949e',t:'#b8a1ff'},W=Math.max(320,Math.min(520,$('err').clientWidth/2-40<320?$('err').clientWidth-28:$('err').clientWidth/2-40)),HH=190,x=h=>46+Math.min(h,120)/120*(W-62);
-  $('ekey').innerHTML=key(CO.e,'ECMWF')+key(CO.r,'RDPS')+key(CO.t,'Official TAF','5 4')+key(CO.n,'No change: the weather stays as it was','2 4')+(pastTo?`<span><svg width="18" height="12"><rect width="18" height="12" fill="#2a3441"/></svg>Already past when the run reaches the site</span>`:'');
+  $('ekey').innerHTML=key(CO.e,'ECMWF')+key(CO.r,'RDPS')+key(CO.t,'Official TAF','5 4')+key(CO.n,'Persistence fcst: the weather stays as it was','2 4')+(pastTo?`<span><svg width="18" height="12"><rect width="18" height="12" fill="#2a3441"/></svg>Already past when the run reaches the site</span>`:'');
   const P=[['e1',wrong(''),wrong('nc_'),wrong('taf_'),100,v=>Math.round(v)+'%'],['e2',r('missed','below_vfr',100),null,null,100,v=>Math.round(v)+'%'],['e3',r('ceil_abs','ceil_n'),r('nc_ceil_abs','nc_ceil_n'),r('taf_ceil_abs','taf_ceil_n'),0,v=>(Math.round(v/50)*50).toLocaleString('en')+' ft'],['e4',r('vis_abs','vis_n'),r('nc_vis_abs','nc_vis_n'),r('taf_vis_abs','taf_vis_n'),0,v=>v.toFixed(1)+' SM']];
-  const sets=P.map(([id,f,nc,tf,top,fm])=>({id,fm,top,L:[['ECMWF',CO.e,'',E.map(v=>v?f(v):null)],['RDPS',CO.r,'',D.map(v=>v?f(v):null)],...(tf?[['TAF',CO.t,'5 4',E.map(v=>v?tf(v):null)]]:[]),...(nc?[['No change',CO.n,'2 4',E.map(v=>v?nc(v):null)]]:[])]}));
+  const sets=P.map(([id,f,nc,tf,top,fm])=>({id,fm,top,L:[['ECMWF',CO.e,'',E.map(v=>v?f(v):null)],['RDPS',CO.r,'',D.map(v=>v?f(v):null)],...(tf?[['TAF',CO.t,'5 4',E.map(v=>v?tf(v):null)]]:[]),...(nc?[['Persistence fcst',CO.n,'2 4',E.map(v=>v?nc(v):null)]]:[])]}));
   for(const s of sets){const m=Math.max(0,...s.L.flatMap(l=>l[3].filter(v=>v!=null))),nice=[1,2,3,4,6,10,20,30,40,60,80,100,200,400,600,800,1000,1500,2000,3000,4000,5000,6500],max=nice.find(v=>v>=m*1.08)||m*1.1||1,y=v=>10+(1-v/max)*(HH-10);s.y=y;
     let o=pastTo?`<rect x="${x(0)}" y="10" width="${x(pastTo)-x(0)}" height="${HH-10}" fill="#222b36"/>`:'';for(let i=0;i<=4;i++){const v=max*i/4;o+=`<path d="M46 ${y(v)}H${W-16}" stroke="#262d36"/>`+tx(40,y(v)+4,max>=1000?Math.round(v).toLocaleString('en'):+v.toFixed(max<=4?1:0),'end')}
     for(let h=0;h<=120;h+=24)o+=tx(x(h)+(h===120?12:0),HH+16,h+(h===120?' h':''),h===120?'end':'middle');
@@ -115,14 +154,14 @@ function err(){
   if(!$('eread').textContent)$('eread').textContent='Move over a chart to read the values. Each point joins two forecast hours, 3 hours apart.'}
 
 // ---------- start ----------
-function show(){for(const v of['grid','chart','err'])$(v).hidden=v!==st.view;$('model').hidden=st.view==='err';$('whoRow').hidden=st.view==='chart';document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));$('apt').value=st.apt;keep();if(st.view==='grid')grid();if(st.view==='chart')chart();if(st.view==='err')err()}
+function show(){for(const v of['sum','grid','chart','err'])$(v).hidden=v!==st.view;$('model').hidden=st.view==='err';$('whoRow').hidden=st.view==='chart';document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));$('apt').value=st.apt;keep();if(st.view==='sum')sum();if(st.view==='grid')grid();if(st.view==='chart')chart();if(st.view==='err')err()}
 function readCsv(t){const L=t.trim().split('\n'),h=L[0].split(',');return L.slice(1).map(l=>{const m=l.match(/^(.*),"(.*)"$/),v=m[1].split(',').concat(m[2]);return Object.fromEntries(h.map((k,i)=>[k,v[i]]))})}
 (async()=>{try{
-  const[a,b,c]=await Promise.all([get('latest.csv').then(r=>r.text()),get('chart.json').then(r=>r.json()),get('score.json').then(r=>r.json())]);rows=readCsv(a);C=b;S=c;
+  const[a,b,c]=await Promise.all([get('latest.csv').then(r=>r.text()),get('chart.json').then(r=>r.json()),get('score.json').then(r=>r.json())]);rows=readCsv(a);C=b;S=c;Q=await get('summary.json').then(r=>r.json()).catch(()=>null);
   const m=new Date(C.made),old=Date.now()-m>8*36e5;$('sub').innerHTML=`Airplot's forecast chart against the real METARs, at ${Object.keys(C.airports).length} airports. Updated ${z(m).slice(0,2)}:${String(m.getUTCMinutes()).padStart(2,'0')}Z ${day(m)}.`+(old?' <b style="color:#f3d79a">No update for a while: the saver may have stopped.</b>':'');
   const K=Object.keys(C.airports);if(!K.includes(st.apt))st.apt=K[0];const G=[...new Set(K.map(k=>C.airports[k].region))],groups=G.map(g=>`<optgroup label="${esc(g)}">`+K.filter(k=>C.airports[k].region===g).map(k=>`<option value="${k}">${k} ${esc(C.airports[k].name)}</option>`).join('')+'</optgroup>').join('');$('apt').innerHTML=groups;
-  $('who').innerHTML=`<option value="all">All ${K.length} airports</option><optgroup label="One region">`+G.map(g=>`<option value="r:${esc(g)}">${esc(g)} (${K.filter(k=>C.airports[k].region===g).length})</option>`).join('')+`<option value="islands">All small islands (${K.filter(k=>ISL.test(C.airports[k].why)).length})</option></optgroup>`+groups;$('who').value=st.who;if(!$('who').value)$('who').value=st.who='all';$('lead').value=st.lead;if(!$('lead').value)$('lead').value=st.lead='shown';if(!N||!['grid','chart','err'].includes(st.view))st.view='grid';if(!['ecmwf','rdps'].includes(st.model))st.model='ecmwf';if(!['24','72','168'].includes(st.span))st.span='72';
-  seg('view','view',show);seg('model','model',show);seg('span','span',show);$('only').onchange=grid;$('apt').onchange=e=>{st.apt=e.target.value;show()};$('lead').onchange=e=>{st.lead=e.target.value;show()};$('who').onchange=e=>{st.who=e.target.value;show()};
+  $('who').innerHTML=`<option value="all">All ${K.length} airports</option><optgroup label="One region">`+G.map(g=>`<option value="r:${esc(g)}">${esc(g)} (${K.filter(k=>C.airports[k].region===g).length})</option>`).join('')+`<option value="islands">All small islands (${K.filter(k=>ISL.test(C.airports[k].why)).length})</option></optgroup>`+groups;$('who').value=st.who;if(!$('who').value)$('who').value=st.who='all';$('lead').value=st.lead;if(!$('lead').value)$('lead').value=st.lead='shown';if(!N||!['sum','grid','chart','err'].includes(st.view))st.view='sum';if(!['d1','0','1','2','3','4'].includes(st.bin))st.bin='d1';if(!['7','30'].includes(st.per))st.per='7';if(!['ecmwf','rdps'].includes(st.model))st.model='ecmwf';if(!['24','72','168'].includes(st.span))st.span='72';
+  seg('view','view',show);seg('model','model',show);seg('span','span',show);seg('bin','bin',show);seg('per','per',show);$('same').checked=st.same==='1';$('nosm').checked=st.nosm==='1';$('nosm').onchange=e=>{st.nosm=e.target.checked?'1':'0';show()};$('same').onchange=e=>{st.same=e.target.checked?'1':'0';show()};$('only').onchange=grid;$('apt').onchange=e=>{st.apt=e.target.value;show()};$('lead').onchange=e=>{st.lead=e.target.value;show()};$('who').onchange=e=>{st.who=e.target.value;show()};
   const go=d=>{st.apt=K[(K.indexOf(st.apt)+d+K.length)%K.length];show()};$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(show,150)});show()
 }catch(e){$('sub').textContent='The data could not be loaded ('+e.message+'). Try again in a few minutes.';console.error(e)}})();
 </script></body></html>

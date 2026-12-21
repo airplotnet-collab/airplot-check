@@ -3,6 +3,7 @@
 //                                             showing at that time (the newest run people could already see)
 //   data/match/chart.json                    the last 7 days for the page's charts (index.html)
 //   data/match/score.json                    how the error grows with the forecast hour, for the page: all complete days and today so far
+//   data/match/summary.json                  the quick numbers at the top of the page: % right for flight category, ceiling, visibility, weather and wind (the last 7 and 30 days)
 //   data/match/2026/12/2026-12-16.csv.gz      one UTC day, every run that forecast it: for the scores. Made once, when the day is complete.
 // It only reads what save.mjs has saved, so it can be run again at any time:  node match.mjs all   makes every day again (after a rule changes).
 import { readFile, readdir, writeFile, mkdir, rename, access } from 'node:fs/promises';
@@ -13,11 +14,13 @@ import { readTaf, forecastAt, parseMetar, metarCeilFt, categoryOf } from './read
 
 const H = 3600e3, DAY = 24 * H, NOW = process.env.NOW ? Date.parse(process.env.NOW) : Date.now(), ALL = process.argv[2] === 'all';
 const RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
-const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','metar'];
+const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','metar'];
 // hours_ahead: counted from when the run was on the site (its "made" time). Below 0 = that hour had already passed when people could see it: leave it out of scores.
 // match: yes / too low (the model was worse than it really was) / too high (the weather was worse than the model said).
 // taf_cat / taf_worst: the newest TAF issued before the run was on the site: its main forecast, and its worst case (TEMPO, PROB, BECMG).
-// no_change_cat: the METAR's category when the run came on the site, as if nothing would change.
+// no_change_...: the Persistence fcst. no_change_cat: the METAR's category when the run came on the site, as if nothing would change.
+// ..._wx: what fell in the 3 h up to that time. dry, R rain / drizzle, S snow, Z freezing rain / drizzle or ice pellets, U something falling that the station cannot name; more than one letter = more than one of them. Empty = not known
+const MIN_MM = +(process.env.MIN_MM || 0.3);   // the model has precipitation from 0.3 mm in the step (as the GFA map)
 const iso = (t) => new Date(t).toISOString().slice(0, 16) + 'Z', dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 async function put(path, data) { await mkdir(dirname(path), { recursive: true }); await writeFile(path + '.tmp', data); await rename(path + '.tmp', path); }
 const there = (p) => access(p).then(() => true, () => false);
@@ -47,13 +50,23 @@ async function metarAt(icao, t) { // the METAR for an hour: from 40 min before t
 function wind(dir, kt, gust, vrb) { return kt == null ? '' : kt < 1 ? 'calm' : (vrb ? 'VRB' : dir == null ? '' : String(Math.round(dir / 10) * 10 || 360).padStart(3, '0')) + '/' + Math.round(kt) + (gust && gust >= kt + 5 ? 'G' + Math.round(gust) : ''); }
 async function tafAt(icao, seen, t) { // the newest TAF people had when the run came on the site
   const l = (await near('taf', icao, seen - 36 * H, seen)).sort((a, b) => b.t - a.t);
-  for (const r of l) { const T = readTaf(r.raw, r.t), f = T && forecastAt(T, t); if (f) return { ceil: f.prev.ceil != null && isFinite(f.prev.ceil) ? f.prev.ceil : null, vis: f.prev.vis, cat: catOf(f.prev.ceil, f.prev.vis), worst: categoryOf(f), t: r.t }; if (T && t >= T.vFrom) return null; } // the newest one ends before t: the older ones do too
+  for (const r of l) { const T = readTaf(r.raw, r.t), f = T && forecastAt(T, t); if (f) { const w = new Set(); for (const h of [0, 1, 2]) { const g = h ? forecastAt(T, t - h * H) : f; if (g) wxOf(g.prev.wx).forEach(x => w.add(x)); } return { wx: letters(w), wind: wind(f.prev.wDir, f.prev.wSpd, f.prev.wGust, f.prev.vrb), ceil: f.prev.ceil != null && isFinite(f.prev.ceil) ? f.prev.ceil : null, vis: f.prev.vis, cat: catOf(f.prev.ceil, f.prev.vis), worst: categoryOf(f), t: r.t }; } if (T && t >= T.vFrom) return null; } // the newest one ends before t: the older ones do too
   return null;
 }
+// precipitation in a report or a TAF group -> letters. VC (in the vicinity) and RE (recent) do not count
+function wxOf(txt) { const s = new Set(); for (const w of String(txt || '').split(/\s+/)) { if (/^(VC|RE)/.test(w) || !/^[-+]?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|IC|UP)+$/.test(w) || /^[-+]?(DR|BL)/.test(w)) continue; if (/FZ(DZ|RA)|PL/.test(w)) s.add('Z'); else { if (/RA|DZ|GR/.test(w)) s.add('R'); if (/SN|SG|GS/.test(w)) s.add('S'); if (/UP/.test(w)) s.add('U'); } } return s; }
+const letters = (s) => s.size ? [...s].sort().join('') : 'dry';
+const wxMemo = new Map();
+async function wxAt(icao, t) { // everything the station reported in the 3 h up to t
+  const key = icao + t; if (wxMemo.has(key)) return wxMemo.get(key);
+  const s = new Set(); let known = false; for (const r of await near('metar', icao, t - 3 * H + 60e3, t + 5 * 60e3)) { const b = r.raw.split(/ (?:RMK|TEMPO|BECMG|NOSIG)\b/)[0]; if (/ \/\/ /.test(b)) continue; known = true; wxOf(b).forEach(x => s.add(x)); }
+  const out = known ? letters(s) : ''; wxMemo.set(key, out); return out;
+}
+const modelWx = (a, i) => { const w = a.raw || {}, tp = w.tp?.[i], sf = w.sf?.[i], t2 = w.t2?.[i]; return !i || tp == null || t2 == null ? '' : tp < MIN_MM ? 'dry' : sf != null && sf >= tp / 2 ? 'S' : t2 <= 0 ? 'Z' : 'R'; };
 const runs = []; // every saved run: {model, run, made, path}
 for (const p of await files('data/fc', '.json.gz')) { const m = p.match(/(ecmwf|rdps)_(\d{4})(\d\d)(\d\d)(\d\d)\.json\.gz$/); if (m) runs.push({ model: m[1], run: Date.UTC(+m[2], m[3] - 1, +m[4], +m[5]), path: p }); }
 const open = new Map();
-async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); if (!j.slim) { for (const a of Object.values(j.airports)) delete a.raw; j.slim = true; } r.made = Date.parse(j.made || j.savedAt); return j; }
+async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); if (!j.slim) { for (const a of Object.values(j.airports)) { a.wx = a.steps.map((_, i) => modelWx(a, i)); delete a.raw; } j.slim = true; } r.made = Date.parse(j.made || j.savedAt); return j; }
 
 // ---------- side by side ----------
 async function rows(from, to) { // every run, airport and step with its hour in [from, to)
@@ -64,9 +77,9 @@ async function rows(from, to) { // every run, airport and step with its hour in 
     for (const [icao, a] of Object.entries(j.airports)) for (let i = 0; i < a.steps.length; i++) {
       const t = r.run + a.steps[i] * H; if (t < from || t >= to || t > NOW - 20 * 60e3) continue;
       const o = await metarAt(icao, t); if (!o || !a.cat[i]) continue;
-      const f = await tafAt(icao, r.made, t), before = await metarAt(icao, Math.floor(r.made / H) * H), w = RANK[a.cat[i]] - RANK[o.cat];
+      const f = await tafAt(icao, r.made, t), b0 = Math.floor(r.made / H) * H, before = await metarAt(icao, b0), w = RANK[a.cat[i]] - RANK[o.cat];
       out.push({ t, r, icao, v: [icao, iso(t), r.model, iso(r.run), a.steps[i], +((t - r.made) / H).toFixed(1), a.cat[i], o.cat, w === 0 ? 'yes' : w > 0 ? 'too low' : 'too high',
-        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', '"' + o.raw + '"'] });
+        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', '"' + o.raw + '"'] });
     }
   }
   return out;
@@ -84,7 +97,7 @@ const n = (f) => last.filter(f).length; console.log(`latest.csv: ${last.length} 
 let made = 0;
 for (const p of await files('data/metar', '.csv')) {
   const d = p.slice(-14, -4), t0 = Date.parse(d + 'T00:00Z'), path = `data/match/${d.slice(0, 4)}/${d.slice(5, 7)}/${d}.csv.gz`;
-  if (NOW < t0 + DAY + 16 * H || (!ALL && await there(path))) continue;
+  if (NOW < t0 + DAY + 16 * H || (!ALL && await there(path) && gunzipSync(await readFile(path)).toString().startsWith(HEAD.join(',') + '\n'))) continue; // a day made before a column was added is made again
   const l = (await rows(t0, t0 + DAY)).sort((a, b) => a.t - b.t || (a.icao < b.icao ? -1 : a.icao > b.icao ? 1 : a.r.run - b.r.run)); if (!l.length) continue;
   await put(path, gzipSync(csv(l), { level: 9 })); made++; console.log(`${d}: ${l.length} lines`);
 }
@@ -142,4 +155,27 @@ if (made || done.length < 14) { // then once a day is enough
   S.to = iso(NOW);
   for (const m in S.models) for (const a in S.models[m]) S.models[m][a] = Array.from(S.models[m][a], x => x ? x.map(n => Math.round(n * 10) / 10) : 0);
   await put('data/match/score.json', JSON.stringify(S)); console.log(`score.json: ${done.length} complete days`);
+}
+
+// ---------- the quick numbers ----------
+// summary.json: periods -> source -> hours ahead (0 - 6, 6 - 12, 12 - 24, 24 - 48, 48 - 120) -> airport -> these counts. ok = right; bad = hours when the METAR itself had poor weather of that kind
+const CNT = ['n','cat_ok','cat_bad','cat_bad_ok','hit','said','ceil_ok','ceil_bad','ceil_bad_ok','vis_n','vis_ok','vis_bad','vis_bad_ok','wx_n','wx_ok','wx_bad','wx_bad_ok','wind_n','wind_ok','wind_bad','wind_bad_ok'], BINS = [0, 6, 12, 24, 48, 120.1];
+const band = (c, v) => RANK[catOf(c, v)], readWind = (w) => { if (!w) return null; if (w === 'calm') return { k: 0, d: null }; const m = w.match(/^(VRB|\d{3})?\/(\d+)/); return m ? { k: +m[2], d: m[1] && m[1] !== 'VRB' ? +m[1] : null } : null; };
+function count(P, src, bin, ap, f, o) { // f / o = { cat, ceil, vis, wx, wind } of the forecast and the METAR
+  const a = ((P[src] ||= BINS.slice(1).map(() => ({})))[bin][ap] ||= CNT.map(() => 0)), add = (k) => { a[CNT.indexOf(k)]++; }, one = (k, ok, bad) => { if (ok) add(k + '_ok'); if (bad) { add(k + '_bad'); if (ok) add(k + '_bad_ok'); } };
+  add('n'); one('cat', f.cat === o.cat, o.cat !== 'VFR'); if (f.cat !== 'VFR') { add('said'); if (o.cat !== 'VFR') add('hit'); }
+  one('ceil', band(f.ceil, null) === band(o.ceil, null), band(o.ceil, null) > 0);
+  if (f.vis != null && o.vis != null) { add('vis_n'); one('vis', band(null, f.vis) === band(null, o.vis), band(null, o.vis) > 0); }
+  if (f.wx && o.wx) { add('wx_n'); const F = f.wx === 'dry' ? '' : f.wx, O = o.wx === 'dry' ? '' : o.wx; one('wx', !F || !O ? F === O : [...F].some(x => O.includes(x)) || O.includes('U') || F.includes('U'), !!O); }
+  const x = readWind(f.wind), y = readWind(o.wind); if (x && y) { add('wind_n'); const turn = x.d == null || y.d == null || (x.k < 8 && y.k < 8) ? 0 : Math.abs((x.d - y.d + 540) % 360 - 180); one('wind', Math.abs(x.k - y.k) <= 5 && turn <= 30, y.k >= 20); }
+}
+if (made || done.length < 14 || !(await there('data/match/summary.json'))) {
+  const periods = { 7: {}, 30: {} }, full = [];
+  const take = (t, g) => { const h = +g('hours_ahead'), bin = BINS.findIndex((b, i) => h >= b && h < BINS[i + 1]); if (bin < 0 || !(g('metar_cat') in RANK)) return;
+    const ap = g('airport'), get = (p, w) => ({ cat: g(p + '_cat'), ceil: num(g(p + '_ceil_ft')), vis: num(g(p + '_vis_sm')), wx: g(p + '_wx'), wind: g(p + '_wind') }), o = get('metar');
+    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
+  let end = 0;
+  for (const p of done.slice(-31)) { const d = p.slice(-17, -7), L = gunzipSync(await readFile(p)).toString().trim().split('\n'), at = Object.fromEntries(L[0].split(',').map((h, i) => [h, i])); full.push(d); end = Date.parse(d) + DAY; for (const l of L.slice(1)) { const v = l.split(','); take(Date.parse(v[at.time]), (k) => v[at[k]]); } }
+  for (const x of await rows(end || NOW - 3 * DAY, NOW)) take(x.t, (k) => String(x.v[COL[k]]));
+  await put('data/match/summary.json', JSON.stringify({ made: iso(NOW), days: full.length, first: full[0] || null, counts: CNT, bins: BINS, periods })); console.log('summary.json: made');
 }
