@@ -51,3 +51,26 @@ The model does not know about smoke, dust or smog. Where the visibility is often
 `chart.mjs` is the forecast chart's own code, copied from `wxmap.html`. If the ceiling, visibility or category rules change there, copy them here too. The raw values are saved, so older forecasts can be scored again with new rules.
 
 Model data: ECMWF open data (CC BY 4.0), modified; Environment and Climate Change Canada RDPS (Open Government Licence - Canada). Reports: aviationweather.gov (NOAA).
+
+## For the next update (notes for Claude, or anyone who works on this)
+
+**Start here:** read this file, `rules.json`, the live `rules-ID.mjs`, `rules.mjs` and `match.mjs`. The repo is public: https://github.com/airplotnet-collab/airplot-check
+
+**Two different jobs**
+- *A new forecast rule* (ceiling, visibility, category): only a new `rules-ID.mjs` and `rules.json` change. `match.mjs` and `index.html` stay as they are.
+- *A new way of scoring* (what counts as right): change `count()` and `takeV()` in `match.mjs`, `judge()` in `index.html`, and the texts "What counts as right" here and on the page. All of them must agree. The numbers before and after such a change cannot be compared, so say so.
+
+**How to make a new rule**
+1. Find the biggest misses first: the map on the page, tap Global, "What was wrong"; or read `data/match/YEAR/MONTH/DAY.csv.gz`.
+2. The raw model values are in `data/fc` (`raw` for every airport and step). Join them with the METAR columns of the day files by model, run, airport and hour.
+3. Design the rule on some days and test it on other days. Change one thing at a time. Keep it simple.
+4. Compare ceiling, visibility, flight category, bad weather caught and false alarms, for ECMWF and RDPS, by region. A rule that raises the % but catches less bad weather is not better.
+5. Copy the live rules file, change it, name it `rules-YYYY-MM-DDa.mjs`, and add it to `rules.json` as a candidate, with `start` = the time it was made.
+6. Run `node match.mjs` on a copy of the repo and open the Rules page, before it is uploaded.
+7. Judge it with "Since the update" after 2 to 4 weeks. Only then make it live.
+
+**When it goes live:** put the same functions (`visRuleSm`, `ecfProcess`, `catOf`) in `wxmap.html` and in `chart.mjs` with the new version date, and set the state to `"live"`. `wxmap.html` is in the Airplot site, not in this repo: ask for the newest file first. The GFA (`aviationwx.js`) has its own rules and is not scored here.
+
+**State on 21 Dec 2026:** live 2026-12-14a. Candidate 2026-12-21a (ceiling): 10 % fewer ceiling misses, flight category almost the same, less bad weather caught with RDPS. Next idea: the visibility rule, which makes too much fog and mist, and too low visibility in rain. Haze and smoke cannot be fixed by a rule: the model has none.
+
+**How the owner works:** uploads complete files with the GitHub web page (no local computer), so send whole files and direct links, and say if the workflow must be run. On / off controls are green switches, and colours are always in steps with a box legend.
