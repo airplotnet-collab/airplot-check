@@ -113,11 +113,12 @@ if (!made) console.log('no new complete day');
 // ---------- for the page ----------
 const COL = Object.fromEntries(HEAD.map((h, i) => [h, i])), L1 = { VFR: 'V', MVFR: 'M', IFR: 'I', LIFR: 'L' }, num = (x) => x === '' || x == null ? null : +x, T0 = Date.UTC(2026, 11, 1);
 // the last 7 days, one airport at a time. Times are hours from "t0", which never changes, so git only has to keep what is new. A point: [hour, category, ceiling ft or null, visibility SM or null]
-// shown = what the chart was showing at that hour; d1 / d2 / d3 / d4 = what it had said 1, 2, 3 or 4 days before
+// shown = what the chart was showing at that hour; d1 / d2 / d3 / d4 = what it had said 1, 2, 3 or 4 days before.
+// taf: the same per lead ({shown, d1 ...}): the TAF that was out when that ECMWF run came on the site. A TAF reaches 24 - 30 h, so 2 days before and more has none
 {
   const out = { made: iso(NOW), t0: iso(T0), airports: {} }, hr = (t) => +((t - T0) / H).toFixed(2);
   const L = (await readFile('airports.csv', 'utf8')).trim().split(/\r?\n/).map(l => l.split(',').map(x => x.trim())), at = (p, k) => p[L[0].indexOf(k)] || '';
-  for (const p of L.slice(1)) { if (!/^[A-Z0-9]{4}$/.test(p[0])) continue; out.airports[p[0]] = { name: at(p, 'name'), region: at(p, 'region') || 'Other', why: at(p, 'why'), metar: [], taf: [], ecmwf: {}, rdps: {} }; }
+  for (const p of L.slice(1)) { if (!/^[A-Z0-9]{4}$/.test(p[0])) continue; out.airports[p[0]] = { name: at(p, 'name'), region: at(p, 'region') || 'Other', why: at(p, 'why'), metar: [], taf: {}, ecmwf: {}, rdps: {} }; }
   const best = new Map();
   for (const x of week) {
     const ahead = x.t - x.r.made; if (!out.airports[x.icao]) continue;
@@ -126,7 +127,7 @@ const COL = Object.fromEntries(HEAD.map((h, i) => [h, i])), L1 = { VFR: 'V', MVF
   for (const [id, x] of [...best].sort((a, b) => a[1].t - b[1].t)) {
     const [icao, model, k] = id.split(','), A = out.airports[icao], v = x.v;
     (A[model][k] ||= []).push([hr(x.t), L1[v[COL.model_cat]], num(v[COL.model_ceil_ft]), num(v[COL.model_vis_sm]), ...(x.t < x.r.made ? [1] : [])]); // a 1 at the end: the run only reached the site after that hour
-    if (k === 'shown' && model === 'ecmwf' && v[COL.taf_cat]) A.taf.push([hr(x.t), L1[v[COL.taf_cat]], num(v[COL.taf_ceil_ft]), num(v[COL.taf_vis_sm])]);
+    if (model === 'ecmwf' && v[COL.taf_cat]) (A.taf[k] ||= []).push([hr(x.t), L1[v[COL.taf_cat]], num(v[COL.taf_ceil_ft]), num(v[COL.taf_vis_sm])]);
   }
   for (const icao in out.airports) for (let t = WEEK; t <= NOW; t += H) { const o = await metarAt(icao, t); if (o) out.airports[icao].metar.push([hr(t), L1[o.cat], o.ceil, o.vis == null ? null : +o.vis.toFixed(2)]); }
   await put('data/match/chart.json', JSON.stringify(out));
