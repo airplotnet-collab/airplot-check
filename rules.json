@@ -10,5 +10,17 @@
   "state": "candidate",
   "start": "2026-12-21T21:00Z",
   "note": "New ceiling rule: a ceiling only with enough low cloud (70 %), and a higher base"
+ },
+ {
+  "id": "2026-12-21b",
+  "state": "live",
+  "start": "2026-12-21T22:00Z",
+  "note": "The first version, blended with the newest METAR"
+ },
+ {
+  "id": "2026-12-21c",
+  "state": "candidate",
+  "start": "2026-12-21T22:00Z",
+  "note": "The new ceiling rule, blended with the newest METAR"
  }
 ]

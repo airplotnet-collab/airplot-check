@@ -71,6 +71,8 @@ Model data: ECMWF open data (CC BY 4.0), modified; Environment and Climate Chang
 
 **When it goes live:** put the same functions (`visRuleSm`, `ecfProcess`, `catOf`) in `wxmap.html` and in `chart.mjs` with the new version date, and set the state to `"live"`. `wxmap.html` is in the Airplot site, not in this repo: ask for the newest file first. The GFA (`aviationwx.js`) has its own rules and is not scored here.
 
-**State on 21 Dec 2026:** live 2026-12-14a. Candidate 2026-12-21a (ceiling): 10 % fewer ceiling misses, flight category almost the same, less bad weather caught with RDPS. Next idea: the visibility rule, which makes too much fog and mist, and too low visibility in rain. Haze and smoke cannot be fixed by a rule: the model has none.
+**Blending with the METAR:** a rules file can also export `metarBlend()`. `match.mjs` then gives it the newest METAR from the time the run came on the site, never a later one. In `wxmap.html` it is used in the airport forecast chart (switch in the chart's Settings, on by default), with the newest METAR when the page is opened, so it can do a little better there. The GFA and a spot without an airport are not blended.
+
+**State on 21 Dec 2026:** live 2026-12-21b (the first rules, blended with the METAR; wxmap.html 2026-12-21n). Candidates: 2026-12-21a (new ceiling rule, no blending) and 2026-12-21c (new ceiling rule with blending). Next idea: the visibility rule, which makes too much fog and mist, and too low visibility in rain.
 
 **How the owner works:** uploads complete files with the GitHub web page (no local computer), so send whole files and direct links, and say if the workflow must be run. On / off controls are green switches, and colours are always in steps with a box legend.

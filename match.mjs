@@ -50,7 +50,7 @@ async function metarAt(icao, t) { // the METAR for an hour: from 40 min before t
     if (s < score) { score = s; best = r; }
   }
   let o = null;
-  if (best) { const d = parseMetar(best.raw, { code: icao }), c = metarCeilFt(d); if (d.vis !== null || d.cloudCover !== null) o = { t: best.t, raw: best.raw, cat: catOf(c, d.vis), ceil: isFinite(c) ? c : null, vis: d.vis, wind: wind(d.windDir, d.windSpd, d.windGust, d.vrb) }; } // the report gives neither cloud nor visibility: not used
+  if (best) { const d = parseMetar(best.raw, { code: icao }), c = metarCeilFt(d); if (d.vis !== null || d.cloudCover !== null) o = { t: best.t, raw: best.raw, cat: catOf(c, d.vis), ceil: isFinite(c) ? c : null, vis: d.vis, sky: d.cloudCover !== null, wind: wind(d.windDir, d.windSpd, d.windGust, d.vrb) }; } // the report gives neither cloud nor visibility: not used
   obsMemo.set(key, o); return o;
 }
 function wind(dir, kt, gust, vrb) { return kt == null ? '' : kt < 1 ? 'calm' : (vrb ? 'VRB' : dir == null ? '' : String(Math.round(dir / 10) * 10 || 360).padStart(3, '0')) + '/' + Math.round(kt) + (gust && gust >= kt + 5 ? 'G' + Math.round(gust) : ''); }
@@ -72,7 +72,7 @@ const modelWx = (a, i) => { const w = a.raw || {}, tp = w.tp?.[i], sf = w.sf?.[i
 const runs = []; // every saved run: {model, run, made, path}
 for (const p of await files('data/fc', '.json.gz')) { const m = p.match(/(ecmwf|rdps)_(\d{4})(\d\d)(\d\d)(\d\d)\.json\.gz$/); if (m) runs.push({ model: m[1], run: Date.UTC(+m[2], m[3] - 1, +m[4], +m[5]), path: p }); }
 const open = new Map();
-async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); if (!j.slim) { for (const a of Object.values(j.airports)) { a.wx = a.steps.map((_, i) => modelWx(a, i)); if (a.raw?.t2) { a.v = Object.fromEntries([...new Set([LIVE, ...SCORED])].map(x => [x.id, forecast(a, x.R)])); const f = a.v[LIVE.id]; a.cat = f.cat; a.ceilFt = f.ceil; a.visSm = f.vis; } delete a.raw; } j.slim = true; } r.made = Date.parse(j.made || j.savedAt); return j; }
+async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); r.made = Date.parse(j.made || j.savedAt); if (!j.slim) { for (const [icao, a] of Object.entries(j.airports)) { const obs = await metarAt(icao, Math.floor(r.made / H) * H); /* the newest METAR when the run came on the site */ a.wx = a.steps.map((_, i) => modelWx(a, i)); if (a.raw?.t2) { a.v = Object.fromEntries([...new Set([LIVE, ...SCORED])].map(x => [x.id, forecast(a, x.R, obs, r.run)])); const f = a.v[LIVE.id]; a.cat = f.cat; a.ceilFt = f.ceil; a.visSm = f.vis; } delete a.raw; } j.slim = true; } return j; }
 
 // ---------- side by side ----------
 async function rows(from, to) { // every run, airport and step with its hour in [from, to)

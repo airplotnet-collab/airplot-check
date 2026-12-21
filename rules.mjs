@@ -16,7 +16,12 @@ function build(a, R) {
   return d;
 }
 const r = (x, k) => x == null || !isFinite(x) ? null : +x.toFixed(k);
-export function forecast(a, R) { const d = R.ecfProcess(build(a, R)); return { cat: d.cat, ceil: d.ceil.map(x => r(x, 0)), vis: d.vis ? d.vis.map(x => r(x, 2)) : d.ceil.map(() => null) }; } // one airport of a saved run -> category, ceiling ft, visibility SM at every step
+// one airport of a saved run -> category, ceiling ft, visibility SM at every step. obs = the METAR that was there when the run came on the site: { t, ceil, vis, sky }, only for versions with metarBlend(); run = the time of the run
+export function forecast(a, R, obs, run) {
+  const d = R.ecfProcess(build(a, R)), vis = d.vis || d.ceil.map(() => null);
+  if (R.metarBlend && obs) a.steps.forEach((h, i) => { const t = run + h * 3600e3; if (t <= obs.t - d.stepH * 3600e3) return; const b = R.metarBlend(d.ceil[i], vis[i], obs, (t - obs.t) / 3600e3); d.ceil[i] = b.ceil; vis[i] = b.vis; d.cat[i] = R.catOf(b.ceil, b.vis); });
+  return { cat: d.cat, ceil: d.ceil.map(x => r(x, 0)), vis: vis.map(x => r(x, 2)) };
+}
 // rules.json -> [{ id, note, start, state, R }]: oldest first. state "live" = what wxmap.html uses now (the newest one with it), "candidate" = on trial
 export async function versions() {
   const l = JSON.parse(await readFile('rules.json', 'utf8')); for (const v of l) { if (!/^[\w.-]+$/.test(v.id)) throw new Error('rules.json: bad id ' + v.id); v.R = await import(`./rules-${v.id}.mjs`); }
