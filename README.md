@@ -2,7 +2,7 @@
 
 Saves what the Airplot forecast chart says and what the METARs and TAFs report, so the forecasts can be scored later. It also puts them side by side.
 
-**The page: https://airplotnet-collab.github.io/airplot-check/** - a summary first (% right for flight category, ceiling, visibility, weather and wind: ECMWF, RDPS, TAF and the Persistence fcst), then the last 24 hours as a grid, charts for each airport, and how the error grows with the forecast hour.
+**The page: https://airplotnet-collab.github.io/airplot-check/** - a summary first (% right for flight category, ceiling, visibility, weather and wind: ECMWF, RDPS, TAF and the Persistence fcst), a world map with the same numbers (global, continent, region, country, airport), the last 24 hours as a grid, charts for each airport, and how the error grows with the forecast hour.
 
 The same as a table: [data/match/latest.csv](data/match/latest.csv), the last 24 hours, model next to METAR and TAF.
 
