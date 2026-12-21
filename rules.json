@@ -1,0 +1,14 @@
+[
+ {
+  "id": "2026-12-14a",
+  "state": "live",
+  "start": "2026-12-14T00:00Z",
+  "note": "The first version"
+ },
+ {
+  "id": "2026-12-21a",
+  "state": "candidate",
+  "start": "2026-12-21T21:00Z",
+  "note": "New ceiling rule: a ceiling only with enough low cloud (70 %), and a higher base"
+ }
+]

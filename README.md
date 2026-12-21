@@ -19,6 +19,7 @@ The same as a table: [data/match/latest.csv](data/match/latest.csv), the last 24
 | `data/match/latest.csv` | Last 24 hours: for each airport and hour, what the chart was showing at that time |
 | `data/match/YEAR/MONTH/DAY.csv.gz` | One complete day, every run that forecast it: for the scores |
 | `data/match/summary.json` | The counts behind the Summary page: the last 7 and 30 days |
+| `data/match/versions.json`, `history.json` | Every version of the forecast rules, scored on the same forecasts, and day by day |
 | `data/match/chart.json`, `data/match/score.json` | What the page draws |
 
 In the match files:
@@ -33,7 +34,15 @@ What counts as right in the summary: the same flight category; ceiling and visib
 
 How the errors are counted: no ceiling, or one above 6,500 ft, counts as 6,500 ft, and only hours when the model or the METAR had a ceiling below 5,000 ft are used. Visibility above 6 SM counts as 6, and only hours when one of the two was below 6 SM are used.
 
-After a rule changes, `node match.mjs all` makes every day again.
+## Changing the forecast rules
+
+`rules.json` lists every version, oldest first. Each has its own file, `rules-ID.mjs` (visibility, ceiling and category from the raw model values). Never change a file that was used: add a new one.
+
+1. A new idea: upload its file and add it to `rules.json` with `"state": "candidate"`. The next run scores it on all the saved days, beside the live one. The site does not change.
+2. It is better: change `wxmap.html`, and set its state to `"live"`. The next run makes the last 31 days again with it. Every score on the page is then of the new version.
+3. It is worse: leave it out of the site and set its state to `"off"`.
+
+The newest version with `"live"` is the one that counts. `start` is when the version was made: "Since the update" only counts model runs that came later. `node match.mjs all` makes every saved day again, also the ones older than 31 days.
 
 `read.mjs` is TAF Map's own METAR and TAF reading code, copied from `wxmap.html`, with these changes: the weather and wind of a TAF's main forecast are read too, the trend at the end of a METAR (TEMPO, BECMG) is not read as the weather now, INTER in a TAF is read like TEMPO, and the T / Q numbers at the end of some TAFs are left out.
 
