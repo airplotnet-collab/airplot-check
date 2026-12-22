@@ -1,15 +1,10 @@
 {
- "at": "2026-12-21T22:03:09.136Z",
+ "at": "2026-12-22T02:45:09.217Z",
  "chart": "2026-12-14a",
  "saved": [
-  "ecmwf run 2026122112Z: 128 airports, 9 km where there is",
-  "rdps run 2026122118Z: 23 airports",
-  "metar: 157 new of 2978",
+  "metar: 912 new of 3050",
   "no taf from VNKT SCRM",
-  "taf: 8 new of 126"
+  "taf: 117 new of 126"
  ],
- "problems": [
-  "metar OERK OEJN OKKK OJAI: HTTP 502",
-  "no metar from OERK OEJN OKKK OJAI"
- ]
+ "problems": []
 }
