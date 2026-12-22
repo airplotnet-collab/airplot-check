@@ -180,11 +180,13 @@ function count(P, src, bin, ap, f, o) { // f / o = { cat, ceil, vis, wx, wind } 
 // (2026-12-21, CN) MODEL AGAINST THE TAF, hour by hour: summary.json "h2h": periods -> model -> hours ahead -> airport -> these counts, for every hour that has the
 // model, the TAF that was out when that run came on the site (its main forecast) and a METAR. _m = the model right, _t = the TAF right; both / m_only / t_only / neither:
 // the flight category of the two; bad = METAR below VFR (bad_m / bad_t: said below VFR); vfr = METAR VFR (fa_m / fa_t: said below VFR = false alarm); agree = the same category
-const H2H = ['n','cat_m','cat_t','both','m_only','t_only','neither','bad','bad_m','bad_t','vfr','fa_m','fa_t','ceil_m','ceil_t','vis_n','vis_m','vis_t','wx_n','wx_m','wx_t','wind_n','wind_m','wind_t','agree'];
+const H2H = ['n','cat_m','cat_t','both','m_only','t_only','neither','bad','bad_m','bad_t','vfr','fa_m','fa_t','ceil_m','ceil_t','vis_n','vis_m','vis_t','wx_n','wx_m','wx_t','wind_n','wind_m','wind_t','agree','h_sum']; // h_sum: the hours ahead added up (their mean places the point on the chart)
 const okWx = (f, o) => { if (!f || !o) return null; const F = f === 'dry' ? '' : f, O = o === 'dry' ? '' : o; return !F || !O ? F === O : [...F].some(x => O.includes(x)) || O.includes('U') || F.includes('U'); };
 const okWind = (f, o) => { const x = readWind(f), y = readWind(o); if (!x || !y) return null; const turn = x.d == null || y.d == null || (x.k < 8 && y.k < 8) ? 0 : Math.abs((x.d - y.d + 540) % 360 - 180); return Math.abs(x.k - y.k) <= 5 && turn <= 30; };
-function h2h(P, model, bin, ap, m, t, o) {
+// h2hEnd: periods -> model -> [sum, count] of the last hour ahead that had a TAF, per run and airport: where the TAF ends on average
+function h2h(P, model, bin, ap, m, t, o, h, run) {
   const a = (((P.h2h ||= {})[model] ||= BINS.slice(1).map(() => ({})))[bin][ap] ||= H2H.map(() => 0)), add = (k) => { a[H2H.indexOf(k)]++; };
+  a[H2H.indexOf('h_sum')] += h; const E = ((P._end ||= {})[model] ||= new Map()), key = run + '|' + ap; if (!(E.get(key) >= h)) E.set(key, h);
   add('n'); const cm = m.cat === o.cat, ct = t.cat === o.cat; if (cm) add('cat_m'); if (ct) add('cat_t'); add(cm && ct ? 'both' : cm ? 'm_only' : ct ? 't_only' : 'neither'); if (m.cat === t.cat) add('agree');
   if (o.cat !== 'VFR') { add('bad'); if (m.cat !== 'VFR') add('bad_m'); if (t.cat !== 'VFR') add('bad_t'); } else { add('vfr'); if (m.cat !== 'VFR') add('fa_m'); if (t.cat !== 'VFR') add('fa_t'); }
   const oc = band(o.ceil, null); if (band(m.ceil, null) === oc) add('ceil_m'); if (band(t.ceil, null) === oc) add('ceil_t');
@@ -209,10 +211,11 @@ if (made || done.length < 14 || !(await there('data/match/summary.json')) || !ol
   const periods = { 7: {}, 30: {} }, full = [];
   const take = (t, g) => { const h = +g('hours_ahead'), bin = BINS.findIndex((b, i) => h >= b && h < BINS[i + 1]); if (bin < 0 || !(g('metar_cat') in RANK)) return;
     const ap = g('airport'), get = (p, w) => ({ cat: g(p + '_cat'), ceil: num(g(p + '_ceil_ft')), vis: num(g(p + '_vis_sm')), wx: g(p + '_wx'), wind: g(p + '_wind') }), o = get('metar');
-    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
+    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o, h, g('run')); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
   let end = 0;
   for (const p of done.slice(-31)) { const d = p.slice(-17, -7), L = gunzipSync(await readFile(p)).toString().trim().split('\n'), at = Object.fromEntries(L[0].split(',').map((h, i) => [h, i])); full.push(d); end = Date.parse(d) + DAY; for (const l of L.slice(1)) { const v = l.split(','), g = (k) => v[at[k]]; take(Date.parse(v[at.time]), g); await takeV(Date.parse(v[at.time]), g); } }
   for (const x of await rows(end || NOW - 3 * DAY, NOW)) { const g = (k) => String(x.v[COL[k]]); take(x.t, g); await takeV(x.t, g); }
+  for (const d in periods) { const P = periods[d]; if (P._end) { P.h2hEnd = Object.fromEntries(Object.entries(P._end).map(([m, E]) => { const v = [...E.values()]; return [m, [Math.round(v.reduce((x, y) => x + y, 0) * 10) / 10, v.length]]; })); delete P._end; } }
   await put('data/match/summary.json', JSON.stringify({ made: iso(NOW), rules: LIVE.id, days: full.length, first: full[0] || null, counts: CNT, h2h: H2H, bins: BINS, periods })); console.log('summary.json: made');
   for (const k in VP) { for (const m of Object.values(VP[k].m)) for (const b of m) for (const a in b) b[a] = b[a].map(o => Object.entries(o).flatMap(([x, n]) => [+x, n])); VP[k] = VP[k].m; }
   await put('data/match/versions.json', JSON.stringify({ made: iso(NOW), live: LIVE.id, list: VER.map(({ R, ...v }) => v), scored: SCORED.map(v => v.id), bins: BINS, periods: VP }));

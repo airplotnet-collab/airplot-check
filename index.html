@@ -76,6 +76,7 @@ main.wide{max-width:1500px}#mp{height:min(72vh,720px);min-height:420px;border:1p
 <div class="pan"><h2>Flight category</h2><svg id="s1"></svg></div><div class="pan"><h2>Ceiling <span style="color:var(--mu);font-weight:400">ft above the ground</span></h2><svg id="s2"></svg></div><div class="pan"><h2>Visibility <span style="color:var(--mu);font-weight:400">SM</span></h2><svg id="s3"></svg></div></section>
 
 <section id="taf" hidden><div class="big" id="tsay"></div><div class="warn" id="tfew"></div>
+<div class="pan"><h2>Better or worse than the TAF</h2><p id="tdt"></p><div class="seg" id="tdm" role="group" aria-label="Score" style="flex-wrap:wrap;margin:6px 0"></div><div id="tdh"></div><div class="key" id="tdk" style="margin:4px 0 8px"></div></div>
 <div class="pan"><h2>Both models against the TAF</h2><p id="tct"></p><div class="seg" id="tcm" role="group" aria-label="Score" style="flex-wrap:wrap;margin:6px 0"></div><div id="tch"></div><div class="key" id="tck" style="margin:4px 0 8px"></div></div>
 <div class="pan"><h2>Hour by hour against the TAF</h2><p id="tbt"></p><div class="scroll"><table class="tb" id="tbin"></table></div></div>
 <div class="pan"><h2>When the two disagreed on the flight category</h2><p>Hours when exactly one of them had the right category: who was right.</p><div id="tdis"></div></div>
@@ -426,6 +427,29 @@ function vsTaf(){
       $('tck').innerHTML=L.map(([nm,c,da])=>`<span><svg width="26" height="10"><line x1="1" x2="25" y1="5" y2="5" stroke="${c}" stroke-width="2.4" stroke-dasharray="${da}"/></svg> ${nm}</span>`).join('');
     }
     $('tct').innerHTML=`% ${ms[0]==='fa'?'false alarms (lower is better)':ms[0]==='bad'?'of the hours below VFR that each said below VFR':'right'}, ${per}, by hours ahead. Each model is compared with the TAF at its own hours: RDPS covers fewer airports, so its TAF line differs. Switch on "Only the airports RDPS covers" to compare all four on the same airports. Points with fewer than 20 hours are left out.`;
+  }
+  // (2026-12-21, CN) THE DIRECT CHART: the TAF is the 0 line, each model above (better) or below (worse) it, in points, at the mean hours ahead of each step;
+  // the dashed line: where the TAF ends on average (the last hour each TAF covered, per run and airport); after it fewer and fewer hours have a TAF
+  { const MS=[['cat','Category','cat_m','cat_t','n'],['ceil','Ceiling','ceil_m','ceil_t','n'],['vis','Visibility','vis_m','vis_t','vis_n'],['wx','Weather','wx_m','wx_t','wx_n'],['wind','Wind','wind_m','wind_t','wind_n'],['bad','Bad Wx','bad_m','bad_t','bad'],['fa','False alarms','fa_m','fa_t','vfr']];
+    if(!MS.some(x=>x[0]===st.tcm))st.tcm='cat';const ms=MS.find(x=>x[0]===st.tcm),inv=ms[0]==='fa';
+    $('tdm').innerHTML=MS.map(x=>`<button data-v="${x[0]}" aria-pressed="${x[0]===st.tcm}">${x[1]}</button>`).join('');$('tdm').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.tcm=b.dataset.v;vsTaf()});
+    const hs=I.h_sum,dp=mod=>[0,1,2,3].map(b=>{const t=Q.h2h.map(()=>0);Object.entries((P[mod]||[])[b]||{}).forEach(([a,v])=>{if(all(a))v.forEach((x,i)=>t[i]+=x)});const n=t[I[ms[4]]],N=t[I.n];if(n<20)return null;const d=(t[I[ms[2]]]-t[I[ms[3]]])/n*100;return{h:hs!=null&&N?t[hs]/N:[3,9,18,30][b],d:inv?-d:d,n}});
+    const E=dp('ecmwf'),R=dp('rdps'),EN=Q.periods[st.per].h2hEnd||{},endOf=m=>EN[m]&&EN[m][1]?EN[m][0]/EN[m][1]:null,tEnd=(()=>{const a=EN.ecmwf||[0,0],b=EN.rdps||[0,0];return a[1]+b[1]?(a[0]+b[0])/(a[1]+b[1]):null})();
+    const pts=[...E,...R].filter(Boolean);
+    if(!pts.length){$('tdh').innerHTML='<p>Not enough hours yet.</p>';$('tdk').innerHTML=''}else{
+      const W=Math.max(320,Math.min(900,$('tdh').clientWidth||700)),H=240,x0=48,x1=W-14,y0=14,y1=H-32,hmax=Math.max(30,Math.ceil(Math.max(...pts.map(p=>p.h),tEnd||0)/6)*6+6),m=Math.max(5,Math.ceil(Math.max(...pts.map(p=>Math.abs(p.d)))/5)*5);
+      const X=h=>x0+(x1-x0)*h/hmax,Y=v=>y0+(y1-y0)*(m-v)/(2*m);let o='';
+      o+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${Y(0)-y0}" fill="rgba(86,211,100,.06)"/><rect x="${x0}" y="${Y(0)}" width="${x1-x0}" height="${y1-Y(0)}" fill="rgba(255,138,128,.06)"/>`;
+      if(tEnd!=null)o+=`<rect x="${X(tEnd)}" y="${y0}" width="${x1-X(tEnd)}" height="${y1-y0}" fill="rgba(139,148,158,.10)"/><line x1="${X(tEnd)}" x2="${X(tEnd)}" y1="${y0}" y2="${y1}" stroke="#b8a1ff" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${X(tEnd)+6}" y="${y0+14}" fill="#b8a1ff" font-size="11.5">TAF ends here on average (${tEnd.toFixed(0)} h)</text><text x="${X(tEnd)+6}" y="${y0+29}" fill="#8b949e" font-size="11">after it: fewer and fewer TAFs, then none</text>`;
+      for(let v=-m;v<=m;v+=m/ (m>=20?4:m>=10?2:1) ) o+=`<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'#b8a1ff':'#30363d'}" stroke-width="${v===0?2:1}"/><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end" fill="${v===0?'#b8a1ff':'#8b949e'}" font-size="11">${v===0?'TAF':(v>0?'+':'')+v}</text>`;
+      for(let h=0;h<=hmax;h+=6)o+=`<text x="${X(h)}" y="${H-12}" text-anchor="middle" fill="#8b949e" font-size="11">${h} h</text>`;
+      o+=`<text x="${x1-4}" y="${y0+14}" text-anchor="end" fill="#56d364" font-size="11">better than the TAF</text><text x="${x1-4}" y="${y1-6}" text-anchor="end" fill="#ff8a80" font-size="11">worse than the TAF</text>`;
+      [['ECMWF','#f5a524',E],['RDPS','#2dd4bf',R]].forEach(([nm,c,A])=>{let d='';A.forEach((p,i)=>{if(!p)return;d+=(d&&A[i-1]?'L':'M')+X(p.h)+','+Y(p.d)});if(d)o+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2.6"/>`;A.forEach((p,i)=>{if(p)o+=`<circle cx="${X(p.h)}" cy="${Y(p.d)}" r="4.5" fill="${c}"><title>${nm}, ${BL[i]} (mean ${p.h.toFixed(0)} h ahead, ${p.n} hours): ${(p.d>0?'+':'')+p.d.toFixed(1)} points against the TAF</title></circle><text x="${X(p.h)}" y="${Y(p.d)+(p.d>=0?-9:17)}" text-anchor="middle" fill="${c}" font-size="11" font-weight="700">${(p.d>0?'+':'')+p.d.toFixed(1)}</text>`})});
+      $('tdh').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Points better or worse than the TAF by hours ahead">${o}</svg>`;
+      $('tdk').innerHTML=`<span><svg width="26" height="10"><line x1="1" x2="25" y1="5" y2="5" stroke="#f5a524" stroke-width="2.6"/></svg> ECMWF</span><span><svg width="26" height="10"><line x1="1" x2="25" y1="5" y2="5" stroke="#2dd4bf" stroke-width="2.6"/></svg> RDPS</span><span><svg width="26" height="10"><line x1="1" x2="25" y1="5" y2="5" stroke="#b8a1ff" stroke-width="2"/></svg> TAF (0)</span>`;
+    }
+    $('tdt').innerHTML=`${ms[1]}: ${inv?'the TAF\'s false alarms minus the model\'s (above: fewer false alarms than the TAF)':ms[0]==='bad'?'the model\'s % of below-VFR hours said below VFR, minus the TAF\'s':'the model\'s % right minus the TAF\'s'}, in points, ${per}. Each model against the TAF at its own hours and airports; each point at the mean hours ahead of its step (0-6 h, 6-12 h, 12-24 h, Day 2).`;
+    $('tcm').querySelectorAll&&0;
   }
   $('tfew').hidden=Q.days>=14;$('tfew').textContent=`Only ${Q.days} complete days so far: a point or two of difference means little yet.`;
   $('tbt').innerHTML=`% right, <b style="color:${mc}">${nm}</b> / <span style="color:${tc}">TAF</span>, and ${nm} minus the TAF (green: ${nm} better).`;
