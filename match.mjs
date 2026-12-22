@@ -16,7 +16,7 @@ import { readTaf, forecastAt, parseMetar, metarCeilFt, categoryOf } from './read
 
 const H = 3600e3, DAY = 24 * H, NOW = process.env.NOW ? Date.parse(process.env.NOW) : Date.now(), ALL = process.argv[2] === 'all';
 const RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
-const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','rules','metar'];
+const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','rules','metar'];
 // hours_ahead: counted from when the run was on the site (its "made" time). Below 0 = that hour had already passed when people could see it: leave it out of scores.
 // match: yes / too low (the model was worse than it really was) / too high (the weather was worse than the model said).
 // taf_cat / taf_worst: the newest TAF issued before the run was on the site: its main forecast, and its worst case (TEMPO, PROB, BECMG).
@@ -75,6 +75,44 @@ const open = new Map();
 async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSync(await readFile(r.path))); open.set(r.path, j); } const j = open.get(r.path); r.made = Date.parse(j.made || j.savedAt); if (!j.slim) { for (const [icao, a] of Object.entries(j.airports)) { const obs = await metarAt(icao, Math.floor(r.made / H) * H); /* the newest METAR when the run came on the site */ a.wx = a.steps.map((_, i) => modelWx(a, i)); if (a.raw?.t2) { a.v = Object.fromEntries([...new Set([LIVE, ...SCORED])].map(x => [x.id, forecast(a, x.R, obs, r.run)])); const f = a.v[LIVE.id]; a.cat = f.cat; a.ceilFt = f.ceil; a.visSm = f.vis; } delete a.raw; } j.slim = true; } return j; }
 
 // ---------- side by side ----------
+// (2026-12-22, CN) THE WRITTEN TAF: what wxmap.html's TAF writer (✍ TAF, 2026-12-22) would have written from this run when it came on the site,
+// its main forecast (the prevailing groups, no TEMPO / PROB) - scored like the real TAF. The same rules as the writer: the forecast hour by hour
+// (ceiling and visibility interpolated on a log scale, the wind on u / v), a key per hour (visibility band 1/2, 1, 3, 5 SM; ceiling band 200, 500, 1000,
+// 3000 ft; kind of weather; wind in 10 kt classes, gusts, 8 directions at 10 kt or more), smoothed over 3 h; a new group where the key changes; groups
+// shorter than 3 h join their neighbour; each group's prevailing hour = the one nearest its medians. 24 h from the first whole hour after the run came on the site.
+const WCUT = { v: [0.5, 1, 3, 5], c: [200, 500, 1000, 3000] }, wband = (x, cuts) => x == null ? 0 : cuts.filter(c => x < c).length;
+function wtafOf(r, a) {
+  const T = a.steps.map(h => r.run + h * H), v0 = Math.ceil(r.made / H) * H, v1 = v0 + 24 * H, n = T.length, out = new Map();
+  if (!n || T[n - 1] < v0) return out;
+  const lg = (x, y, w) => x == null && y == null ? null : x == null || y == null ? (w < .5 ? x : y) : Math.exp(Math.log(Math.max(x, .01)) + (Math.log(Math.max(y, .01)) - Math.log(Math.max(x, .01))) * w);
+  const hrs = [];
+  for (let t = v0; t < v1 && t <= T[n - 1]; t += H) {
+    let i = T.findIndex(x => x >= t); if (i < 0) break; const j = Math.max(0, i - 1), w = T[i] === T[j] ? 0 : (t - T[j]) / (T[i] - T[j]);
+    const uv = k => { const d = a.dir[k], s = a.kt[k]; return d == null || s == null ? null : [-s * Math.sin(d * Math.PI / 180), -s * Math.cos(d * Math.PI / 180)]; }, A = uv(j), B = uv(i);
+    const u = A && B ? A[0] + (B[0] - A[0]) * w : (A || B || [0, 0])[0], vv = A && B ? A[1] + (B[1] - A[1]) * w : (A || B || [0, 0])[1], ws = Math.round(Math.hypot(u, vv)), wd = ws < 3 ? 0 : Math.round(((Math.atan2(-u, -vv) * 180 / Math.PI + 360) % 360) / 10) * 10 || 360;
+    const g = a.gust ? (a.gust[j] == null ? a.gust[i] : a.gust[i] == null ? a.gust[j] : a.gust[j] + (a.gust[i] - a.gust[j]) * w) : null, wg = g != null && g >= ws + 10 && g >= 18 ? Math.round(g) : 0;
+    const ceil = lg(a.ceilFt[j], a.ceilFt[i], w), vis = lg(a.visSm[j], a.visSm[i], w), wx = (w < .5 ? a.wx[j] : a.wx[i]) || 'dry';
+    hrs.push({ t, ws, wd, wg, ceil, vis, wx, vb: wband(vis, WCUT.v), cb: wband(ceil, WCUT.c) });
+  }
+  if (hrs.length < 3) return out;
+  const key = s => [s.vb, s.cb, s.wx, Math.min(3, Math.floor(s.ws / 10)), s.wg ? 1 : 0, s.ws >= 10 ? Math.round(s.wd / 45) % 8 : '-'].join('|');
+  let K = hrs.map(key); K = K.map((k, i) => i > 0 && i < K.length - 1 && K[i - 1] === K[i + 1] && K[i - 1] !== k ? K[i - 1] : k);
+  const seg = []; K.forEach((k, i) => { if (!seg.length || seg[seg.length - 1].k !== k) seg.push({ k, i0: i, i1: i + 1 }); else seg[seg.length - 1].i1 = i + 1; });
+  const near = (x, y) => x.k.split('|').filter((q, m) => q === y.k.split('|')[m]).length;
+  for (let guard = 0; guard < 200 && seg.length > 1; guard++) {
+    const q = seg.findIndex(x => x.i1 - x.i0 < 3); if (q < 0) break;
+    const L = seg[q - 1], R = seg[q + 1], into = !L ? R : !R ? L : near(seg[q], L) >= near(seg[q], R) ? L : R;
+    into.i0 = Math.min(into.i0, seg[q].i0); into.i1 = Math.max(into.i1, seg[q].i1); seg.splice(q, 1);
+    for (let m = seg.length - 1; m > 0; m--) if (seg[m].k === seg[m - 1].k) { seg[m - 1].i1 = seg[m].i1; seg.splice(m, 1); }
+  }
+  for (const sg of seg) {
+    const list = hrs.slice(sg.i0, sg.i1), med = f => { const x = list.map(f).sort((p, q) => p - q); return x[Math.floor(x.length / 2)]; }, mw = med(s => s.ws), mv = med(s => s.vb), mc = med(s => s.cb);
+    const p = list.slice().sort((x, y) => (Math.abs(x.vb - mv) + Math.abs(x.cb - mc) + Math.abs(x.ws - mw) / 10) - (Math.abs(y.vb - mv) + Math.abs(y.cb - mc) + Math.abs(y.ws - mw) / 10))[0];
+    const st = { cat: catOf(p.ceil, p.vis), ceil: p.ceil == null ? '' : Math.round(p.ceil), vis: p.vis == null ? '' : +p.vis.toFixed(2), wind: wind(p.ws < 3 ? null : p.wd, p.ws, p.wg || null) };
+    for (const x of list) out.set(x.t, st);
+  }
+  return out;
+}
 async function rows(from, to) { // every run, airport and step with its hour in [from, to)
   const out = [];
   for (const r of runs) {
@@ -82,10 +120,11 @@ async function rows(from, to) { // every run, airport and step with its hour in 
     const j = await load(r);
     for (const [icao, a] of Object.entries(j.airports)) for (let i = 0; i < a.steps.length; i++) {
       const t = r.run + a.steps[i] * H; if (t < from || t >= to || t > NOW - 20 * 60e3) continue;
+      if (!a._w) a._w = wtafOf(r, a); const wt = a._w.get(t);
       const o = await metarAt(icao, t); if (!o || !a.cat[i]) continue;
       const f = await tafAt(icao, r.made, t), b0 = Math.floor(r.made / H) * H, before = await metarAt(icao, b0), w = RANK[a.cat[i]] - RANK[o.cat];
       out.push({ t, r, icao, v: [icao, iso(t), r.model, iso(r.run), a.steps[i], +((t - r.made) / H).toFixed(1), a.cat[i], o.cat, w === 0 ? 'yes' : w > 0 ? 'too low' : 'too high',
-        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', LIVE.id, '"' + o.raw + '"'] });
+        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', LIVE.id, '"' + o.raw + '"'] });
     }
   }
   return out;
@@ -180,11 +219,11 @@ function count(P, src, bin, ap, f, o) { // f / o = { cat, ceil, vis, wx, wind } 
 // (2026-12-21, CN) MODEL AGAINST THE TAF, hour by hour: summary.json "h2h": periods -> model -> hours ahead -> airport -> these counts, for every hour that has the
 // model, the TAF that was out when that run came on the site (its main forecast) and a METAR. _m = the model right, _t = the TAF right; both / m_only / t_only / neither:
 // the flight category of the two; bad = METAR below VFR (bad_m / bad_t: said below VFR); vfr = METAR VFR (fa_m / fa_t: said below VFR = false alarm); agree = the same category
-const H2H = ['n','cat_m','cat_t','both','m_only','t_only','neither','bad','bad_m','bad_t','vfr','fa_m','fa_t','ceil_m','ceil_t','vis_n','vis_m','vis_t','wx_n','wx_m','wx_t','wind_n','wind_m','wind_t','agree','h_sum']; // h_sum: the hours ahead added up (their mean places the point on the chart)
+const H2H = ['n','cat_m','cat_t','both','m_only','t_only','neither','bad','bad_m','bad_t','vfr','fa_m','fa_t','ceil_m','ceil_t','vis_n','vis_m','vis_t','wx_n','wx_m','wx_t','wind_n','wind_m','wind_t','agree','h_sum','w_n','cat_w','bad_w','fa_w','ceil_w','vis_w','wind_w','wbad','wvfr','wvis_n','wvis_t','wwind_n','wwind_t','wcat_t']; // w...: the WRITTEN TAF (from this model) at the hours that have it: its own n, bad (below VFR) / vfr counts and the real TAF's score at the same hours // h_sum: the hours ahead added up (their mean places the point on the chart)
 const okWx = (f, o) => { if (!f || !o) return null; const F = f === 'dry' ? '' : f, O = o === 'dry' ? '' : o; return !F || !O ? F === O : [...F].some(x => O.includes(x)) || O.includes('U') || F.includes('U'); };
 const okWind = (f, o) => { const x = readWind(f), y = readWind(o); if (!x || !y) return null; const turn = x.d == null || y.d == null || (x.k < 8 && y.k < 8) ? 0 : Math.abs((x.d - y.d + 540) % 360 - 180); return Math.abs(x.k - y.k) <= 5 && turn <= 30; };
 // h2hEnd: periods -> model -> [sum, count] of the last hour ahead that had a TAF, per run and airport: where the TAF ends on average
-function h2h(P, model, bin, ap, m, t, o, h, run) {
+function h2h(P, model, bin, ap, m, t, o, h, run, w) {
   const a = (((P.h2h ||= {})[model] ||= BINS.slice(1).map(() => ({})))[bin][ap] ||= H2H.map(() => 0)), add = (k) => { a[H2H.indexOf(k)]++; };
   a[H2H.indexOf('h_sum')] += h; const E = ((P._end ||= {})[model] ||= new Map()), key = run + '|' + ap; if (!(E.get(key) >= h)) E.set(key, h);
   add('n'); const cm = m.cat === o.cat, ct = t.cat === o.cat; if (cm) add('cat_m'); if (ct) add('cat_t'); add(cm && ct ? 'both' : cm ? 'm_only' : ct ? 't_only' : 'neither'); if (m.cat === t.cat) add('agree');
@@ -193,6 +232,10 @@ function h2h(P, model, bin, ap, m, t, o, h, run) {
   if (m.vis != null && t.vis != null && o.vis != null) { add('vis_n'); const ov = band(null, o.vis); if (band(null, m.vis) === ov) add('vis_m'); if (band(null, t.vis) === ov) add('vis_t'); }
   const wm = okWx(m.wx, o.wx), wt = okWx(t.wx, o.wx); if (wm != null && wt != null) { add('wx_n'); if (wm) add('wx_m'); if (wt) add('wx_t'); }
   const dm = okWind(m.wind, o.wind), dt = okWind(t.wind, o.wind); if (dm != null && dt != null) { add('wind_n'); if (dm) add('wind_m'); if (dt) add('wind_t'); }
+  if (w && w.cat in RANK) { add('w_n'); if (w.cat === o.cat) add('cat_w'); if (t.cat === o.cat) add('wcat_t'); if (band(w.ceil, null) === oc) add('ceil_w');
+    if (o.cat !== 'VFR') { add('wbad'); if (w.cat !== 'VFR') add('bad_w'); } else { add('wvfr'); if (w.cat !== 'VFR') add('fa_w'); }
+    if (w.vis != null && t.vis != null && o.vis != null) { add('wvis_n'); const ov = band(null, o.vis); if (band(null, w.vis) === ov) add('vis_w'); if (band(null, t.vis) === ov) add('wvis_t'); }
+    const dw = okWind(w.wind, o.wind); if (dw != null && dt != null) { add('wwind_n'); if (dw) add('wind_w'); if (dt) add('wwind_t'); } }
 }
 // versions.json: periods (7, 30 days, "since:ID" = runs that came after that version was made) -> model -> hours ahead (the same steps) -> airport -> five lists [versions, count, versions, count ...].
 // "versions" is a sum of 1, 2, 4 ... for the scored versions, in the order of "scored". The lists: right category, right ceiling, right visibility, below VFR and said so, VFR but forecast below it
@@ -211,7 +254,7 @@ if (made || done.length < 14 || !(await there('data/match/summary.json')) || !ol
   const periods = { 7: {}, 30: {} }, full = [];
   const take = (t, g) => { const h = +g('hours_ahead'), bin = BINS.findIndex((b, i) => h >= b && h < BINS[i + 1]); if (bin < 0 || !(g('metar_cat') in RANK)) return;
     const ap = g('airport'), get = (p, w) => ({ cat: g(p + '_cat'), ceil: num(g(p + '_ceil_ft')), vis: num(g(p + '_vis_sm')), wx: g(p + '_wx'), wind: g(p + '_wind') }), o = get('metar');
-    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o, h, g('run')); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
+    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o, h, g('run'), g('wtaf_cat') in RANK ? get('wtaf') : null); if (g('wtaf_cat') in RANK) count(P, 'wtaf_' + g('model'), bin, ap, { ...get('wtaf'), wx: g('model_wx') }, o); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
   let end = 0;
   for (const p of done.slice(-31)) { const d = p.slice(-17, -7), L = gunzipSync(await readFile(p)).toString().trim().split('\n'), at = Object.fromEntries(L[0].split(',').map((h, i) => [h, i])); full.push(d); end = Date.parse(d) + DAY; for (const l of L.slice(1)) { const v = l.split(','), g = (k) => v[at[k]]; take(Date.parse(v[at.time]), g); await takeV(Date.parse(v[at.time]), g); } }
   for (const x of await rows(end || NOW - 3 * DAY, NOW)) { const g = (k) => String(x.v[COL[k]]); take(x.t, g); await takeV(x.t, g); }
