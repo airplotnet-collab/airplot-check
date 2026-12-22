@@ -76,6 +76,7 @@ main.wide{max-width:1500px}#mp{height:min(72vh,720px);min-height:420px;border:1p
 <div class="pan"><h2>Flight category</h2><svg id="s1"></svg></div><div class="pan"><h2>Ceiling <span style="color:var(--mu);font-weight:400">ft above the ground</span></h2><svg id="s2"></svg></div><div class="pan"><h2>Visibility <span style="color:var(--mu);font-weight:400">SM</span></h2><svg id="s3"></svg></div></section>
 
 <section id="taf" hidden><div class="big" id="tsay"></div><div class="warn" id="tfew"></div>
+<div class="pan"><h2>Both models against the TAF</h2><p id="tct"></p><div class="seg" id="tcm" role="group" aria-label="Score" style="flex-wrap:wrap;margin:6px 0"></div><div id="tch"></div><div class="key" id="tck" style="margin:4px 0 8px"></div></div>
 <div class="pan"><h2>Hour by hour against the TAF</h2><p id="tbt"></p><div class="scroll"><table class="tb" id="tbin"></table></div></div>
 <div class="pan"><h2>When the two disagreed on the flight category</h2><p>Hours when exactly one of them had the right category: who was right.</p><div id="tdis"></div></div>
 <div class="two"><div class="pan"><h2>By region</h2><p id="trgt"></p><div class="scroll"><table class="tb" id="trg"></table></div></div>
@@ -405,9 +406,27 @@ function vsTaf(){
   const sum=(bins,f)=>{const t=Q.h2h.map(()=>0);bins.forEach(b=>Object.entries(M[b]||{}).forEach(([a,v])=>{if(f(a))v.forEach((x,i)=>t[i]+=x)}));return t},g=(t,k)=>t[I[k]],pc=(a,b)=>b?a/b*100:null;
   const f1=v=>v==null?'-':v.toFixed(1),dif=(m,t)=>{if(m==null||t==null)return'';const d=m-t;return`<span style="color:${Math.abs(d)<1?'var(--mu)':d>0?'#56d364':'#ff8a80'}">${d>0?'+':''}${d.toFixed(1)}</span>`};
   const pair=(t,km,kt,kn,low)=>{const n=g(t,kn);if(!n)return'<td>-</td>';const m=pc(g(t,km),n),x=pc(g(t,kt),n);return`<td><b style="color:${mc}">${f1(m)}</b> / <span style="color:${tc}">${f1(x)}</span> ${dif(low?x:m,low?m:x)}</td>`};
-  const BL=['0-6 h','6-12 h','12-24 h','Day 2'],all=a=>pick(a),T24=sum([0,1,2],all),n24=g(T24,'n');
+  const hasR=new Set((P.rdps||[]).flatMap(b=>Object.keys(b))),BL=['0-6 h','6-12 h','12-24 h','Day 2'],all=a=>pick(a)&&(st.same!=='1'||hasR.has(a)),T24=sum([0,1,2],all),n24=g(T24,'n');
   const cm=pc(g(T24,'cat_m'),n24),ct=pc(g(T24,'cat_t'),n24),w=$('who').selectedOptions[0].textContent.replace(/ \(\d+\)$/,'');
   $('tsay').innerHTML=n24?`First 24 h, ${per}, ${esc(st.who==='all'?'all airports':w)}: <b style="color:${mc}">${nm} ${f1(cm)}%</b> right flight category, <b style="color:${tc}">TAF ${f1(ct)}%</b>, at the same ${n24.toLocaleString()} hours. ${Math.abs(cm-ct)<1?'About the same.':cm>ct?`${nm} <b class="up">${(cm-ct).toFixed(1)} points better</b>.`:`${nm} ${(ct-cm).toFixed(1)} points worse.`}`:'No hours with both a TAF and '+nm+' for these airports yet.';
+  // (2026-12-21, CN) THE CHART: % right by hours ahead, ECMWF, RDPS and the TAF at each model's hours (the TAF line of a model = the same hours and airports as that model)
+  { const MS=[['cat','Category','cat_m','cat_t','n'],['ceil','Ceiling','ceil_m','ceil_t','n'],['vis','Visibility','vis_m','vis_t','vis_n'],['wx','Weather','wx_m','wx_t','wx_n'],['wind','Wind','wind_m','wind_t','wind_n'],['bad','Bad Wx','bad_m','bad_t','bad'],['fa','False alarms','fa_m','fa_t','vfr']];
+    if(!MS.some(x=>x[0]===st.tcm))st.tcm='cat';const ms=MS.find(x=>x[0]===st.tcm);
+    $('tcm').innerHTML=MS.map(x=>`<button data-v="${x[0]}" aria-pressed="${x[0]===st.tcm}">${x[1]}</button>`).join('');$('tcm').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.tcm=b.dataset.v;vsTaf()});
+    const mk=(mod,f)=>[0,1,2,3].map(b=>{const t=Q.h2h.map(()=>0);Object.entries((P[mod]||[])[b]||{}).forEach(([a,v])=>{if(f(a))v.forEach((x,i)=>t[i]+=x)});const n=t[I[ms[4]]];return n>=20?{m:t[I[ms[2]]]/n*100,t:t[I[ms[3]]]/n*100,n}:null});
+    const E=mk('ecmwf',all),R=mk('rdps',all),L=[['ECMWF','#f5a524','',E.map(x=>x&&x.m)],['RDPS','#2dd4bf','',R.map(x=>x&&x.m)],['TAF at the ECMWF hours','#b8a1ff','6 4',E.map(x=>x&&x.t)],['TAF at the RDPS hours','#b8a1ff','2 4',R.map(x=>x&&x.t)]];
+    const W=Math.max(320,Math.min(900,$('tch').clientWidth||700)),H=230,x0=44,x1=W-14,y0=12,y1=H-30,vals=L.flatMap(l=>l[3]).filter(v=>v!=null);
+    if(!vals.length){$('tch').innerHTML='<p>Not enough hours yet.</p>';$('tck').innerHTML=''}else{
+      let lo=Math.max(0,Math.floor((Math.min(...vals)-5)/10)*10),hi=Math.min(100,Math.ceil((Math.max(...vals)+5)/10)*10);if(hi-lo<20)hi=Math.min(100,lo+20);
+      const X=i=>x0+(x1-x0)*(i+.5)/4,Y=v=>y1-(v-lo)/(hi-lo)*(y1-y0);let o='';
+      for(let v=lo;v<=hi;v+=10)o+=`<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="#30363d"/><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end" fill="#8b949e" font-size="11">${v}%</text>`;
+      BL.forEach((b,i)=>o+=`<text x="${X(i)}" y="${H-10}" text-anchor="middle" fill="#8b949e" font-size="12">${b}</text>`);
+      L.forEach(([nm,c,da,v])=>{let d='';v.forEach((y,i)=>{if(y==null)return;d+=(d&&v[i-1]!=null?'L':'M')+X(i)+','+Y(y)});if(d)o+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="${da?2:2.6}" stroke-dasharray="${da}"/>`;v.forEach((y,i)=>{if(y!=null)o+=`<circle cx="${X(i)}" cy="${Y(y)}" r="${da?3:4}" fill="${da?'#161b22':c}" stroke="${c}" stroke-width="2"><title>${nm}, ${BL[i]}: ${y.toFixed(1)}%</title></circle>`})});
+      $('tch').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="% right by hours ahead: ECMWF, RDPS and the TAF">${o}</svg>`;
+      $('tck').innerHTML=L.map(([nm,c,da])=>`<span><svg width="26" height="10"><line x1="1" x2="25" y1="5" y2="5" stroke="${c}" stroke-width="2.4" stroke-dasharray="${da}"/></svg> ${nm}</span>`).join('');
+    }
+    $('tct').innerHTML=`% ${ms[0]==='fa'?'false alarms (lower is better)':ms[0]==='bad'?'of the hours below VFR that each said below VFR':'right'}, ${per}, by hours ahead. Each model is compared with the TAF at its own hours: RDPS covers fewer airports, so its TAF line differs. Switch on "Only the airports RDPS covers" to compare all four on the same airports. Points with fewer than 20 hours are left out.`;
+  }
   $('tfew').hidden=Q.days>=14;$('tfew').textContent=`Only ${Q.days} complete days so far: a point or two of difference means little yet.`;
   $('tbt').innerHTML=`% right, <b style="color:${mc}">${nm}</b> / <span style="color:${tc}">TAF</span>, and ${nm} minus the TAF (green: ${nm} better).`;
   const row=(lab,t)=>`<tr><td>${lab}</td><td>${g(t,'n').toLocaleString()}</td>${pair(t,'cat_m','cat_t','n')}${pair(t,'ceil_m','ceil_t','n')}${pair(t,'vis_m','vis_t','vis_n')}${pair(t,'wx_m','wx_t','wx_n')}${pair(t,'wind_m','wind_t','wind_n')}${pair(t,'bad_m','bad_t','bad')}${pair(t,'fa_m','fa_t','vfr',1)}<td>${f1(pc(g(t,'agree'),g(t,'n')))}</td></tr>`;
