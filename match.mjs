@@ -177,6 +177,21 @@ function count(P, src, bin, ap, f, o) { // f / o = { cat, ceil, vis, wx, wind } 
   if (f.wx && o.wx) { add('wx_n'); const F = f.wx === 'dry' ? '' : f.wx, O = o.wx === 'dry' ? '' : o.wx; one('wx', !F || !O ? F === O : [...F].some(x => O.includes(x)) || O.includes('U') || F.includes('U'), !!O); }
   const x = readWind(f.wind), y = readWind(o.wind); if (x && y) { add('wind_n'); const turn = x.d == null || y.d == null || (x.k < 8 && y.k < 8) ? 0 : Math.abs((x.d - y.d + 540) % 360 - 180); one('wind', Math.abs(x.k - y.k) <= 5 && turn <= 30, y.k >= 20); }
 }
+// (2026-12-21, CN) MODEL AGAINST THE TAF, hour by hour: summary.json "h2h": periods -> model -> hours ahead -> airport -> these counts, for every hour that has the
+// model, the TAF that was out when that run came on the site (its main forecast) and a METAR. _m = the model right, _t = the TAF right; both / m_only / t_only / neither:
+// the flight category of the two; bad = METAR below VFR (bad_m / bad_t: said below VFR); vfr = METAR VFR (fa_m / fa_t: said below VFR = false alarm); agree = the same category
+const H2H = ['n','cat_m','cat_t','both','m_only','t_only','neither','bad','bad_m','bad_t','vfr','fa_m','fa_t','ceil_m','ceil_t','vis_n','vis_m','vis_t','wx_n','wx_m','wx_t','wind_n','wind_m','wind_t','agree'];
+const okWx = (f, o) => { if (!f || !o) return null; const F = f === 'dry' ? '' : f, O = o === 'dry' ? '' : o; return !F || !O ? F === O : [...F].some(x => O.includes(x)) || O.includes('U') || F.includes('U'); };
+const okWind = (f, o) => { const x = readWind(f), y = readWind(o); if (!x || !y) return null; const turn = x.d == null || y.d == null || (x.k < 8 && y.k < 8) ? 0 : Math.abs((x.d - y.d + 540) % 360 - 180); return Math.abs(x.k - y.k) <= 5 && turn <= 30; };
+function h2h(P, model, bin, ap, m, t, o) {
+  const a = (((P.h2h ||= {})[model] ||= BINS.slice(1).map(() => ({})))[bin][ap] ||= H2H.map(() => 0)), add = (k) => { a[H2H.indexOf(k)]++; };
+  add('n'); const cm = m.cat === o.cat, ct = t.cat === o.cat; if (cm) add('cat_m'); if (ct) add('cat_t'); add(cm && ct ? 'both' : cm ? 'm_only' : ct ? 't_only' : 'neither'); if (m.cat === t.cat) add('agree');
+  if (o.cat !== 'VFR') { add('bad'); if (m.cat !== 'VFR') add('bad_m'); if (t.cat !== 'VFR') add('bad_t'); } else { add('vfr'); if (m.cat !== 'VFR') add('fa_m'); if (t.cat !== 'VFR') add('fa_t'); }
+  const oc = band(o.ceil, null); if (band(m.ceil, null) === oc) add('ceil_m'); if (band(t.ceil, null) === oc) add('ceil_t');
+  if (m.vis != null && t.vis != null && o.vis != null) { add('vis_n'); const ov = band(null, o.vis); if (band(null, m.vis) === ov) add('vis_m'); if (band(null, t.vis) === ov) add('vis_t'); }
+  const wm = okWx(m.wx, o.wx), wt = okWx(t.wx, o.wx); if (wm != null && wt != null) { add('wx_n'); if (wm) add('wx_m'); if (wt) add('wx_t'); }
+  const dm = okWind(m.wind, o.wind), dt = okWind(t.wind, o.wind); if (dm != null && dt != null) { add('wind_n'); if (dm) add('wind_m'); if (dt) add('wind_t'); }
+}
 // versions.json: periods (7, 30 days, "since:ID" = runs that came after that version was made) -> model -> hours ahead (the same steps) -> airport -> five lists [versions, count, versions, count ...].
 // "versions" is a sum of 1, 2, 4 ... for the scored versions, in the order of "scored". The lists: right category, right ceiling, right visibility, below VFR and said so, VFR but forecast below it
 const VP = Object.fromEntries([['7', NOW - 7 * DAY], ['30', NOW - 30 * DAY], ...SCORED.slice(1).map(v => ['since:' + v.id, Date.parse(v.start)])].map(([k, from]) => [k, { from, m: {} }])), HIST = {}, SID = SCORED.map(v => v.id).join();
@@ -194,11 +209,11 @@ if (made || done.length < 14 || !(await there('data/match/summary.json')) || !ol
   const periods = { 7: {}, 30: {} }, full = [];
   const take = (t, g) => { const h = +g('hours_ahead'), bin = BINS.findIndex((b, i) => h >= b && h < BINS[i + 1]); if (bin < 0 || !(g('metar_cat') in RANK)) return;
     const ap = g('airport'), get = (p, w) => ({ cat: g(p + '_cat'), ceil: num(g(p + '_ceil_ft')), vis: num(g(p + '_vis_sm')), wx: g(p + '_wx'), wind: g(p + '_wind') }), o = get('metar');
-    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
+    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o); if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
   let end = 0;
   for (const p of done.slice(-31)) { const d = p.slice(-17, -7), L = gunzipSync(await readFile(p)).toString().trim().split('\n'), at = Object.fromEntries(L[0].split(',').map((h, i) => [h, i])); full.push(d); end = Date.parse(d) + DAY; for (const l of L.slice(1)) { const v = l.split(','), g = (k) => v[at[k]]; take(Date.parse(v[at.time]), g); await takeV(Date.parse(v[at.time]), g); } }
   for (const x of await rows(end || NOW - 3 * DAY, NOW)) { const g = (k) => String(x.v[COL[k]]); take(x.t, g); await takeV(x.t, g); }
-  await put('data/match/summary.json', JSON.stringify({ made: iso(NOW), rules: LIVE.id, days: full.length, first: full[0] || null, counts: CNT, bins: BINS, periods })); console.log('summary.json: made');
+  await put('data/match/summary.json', JSON.stringify({ made: iso(NOW), rules: LIVE.id, days: full.length, first: full[0] || null, counts: CNT, h2h: H2H, bins: BINS, periods })); console.log('summary.json: made');
   for (const k in VP) { for (const m of Object.values(VP[k].m)) for (const b of m) for (const a in b) b[a] = b[a].map(o => Object.entries(o).flatMap(([x, n]) => [+x, n])); VP[k] = VP[k].m; }
   await put('data/match/versions.json', JSON.stringify({ made: iso(NOW), live: LIVE.id, list: VER.map(({ R, ...v }) => v), scored: SCORED.map(v => v.id), bins: BINS, periods: VP }));
   let old = {}; try { old = JSON.parse(await readFile('data/match/history.json', 'utf8')).days; } catch (e) {} // a version that is no longer scored keeps the days it had
