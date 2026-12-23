@@ -16,7 +16,7 @@ import { readTaf, forecastAt, parseMetar, metarCeilFt, categoryOf } from './read
 
 const H = 3600e3, DAY = 24 * H, NOW = process.env.NOW ? Date.parse(process.env.NOW) : Date.now(), ALL = process.argv[2] === 'all';
 const RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
-const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','wtaf_wx','wtaf_wxtxt','taf_fz_any','rules','metar'];
+const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','wtaf_wx','wtaf_wxtxt','taf_fz_any','wtaf_h','rules','metar'];
 // hours_ahead: counted from when the run was on the site (its "made" time). Below 0 = that hour had already passed when people could see it: leave it out of scores.
 // match: yes / too low (the model was worse than it really was) / too high (the weather was worse than the model said).
 // taf_cat / taf_worst: the newest TAF issued before the run was on the site: its main forecast, and its worst case (TEMPO, PROB, BECMG).
@@ -105,7 +105,8 @@ function wtafWx(x, obs) {
 }
 const metarWxTokens = raw => String(raw || '').split(/\sRMK\s/)[0].split(/\s+/).filter(t => /^(\+|-)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)+$/.test(t));
 function wtafOf(r, a, obs) {
-  const T = a.steps.map(h => r.run + h * H), v0 = Math.ceil(r.made / H) * H, v1 = v0 + 24 * H, n = T.length, out = new Map();
+  const T = a.steps.map(h => r.run + h * H), v0 = Math.ceil(r.made / H) * H, v1 = v0 + 120 * H, n = T.length, out = new Map(); // (2026-12-23, CN) the whole run, like the writer's 5 days: scored by hours ahead (24 h / 30 h / day 2 / days 3-5)
+  out.v0 = v0;
   if (!n || T[n - 1] < v0) return out;
   const lg = (x, y, w) => x == null && y == null ? null : x == null || y == null ? (w < .5 ? x : y) : Math.exp(Math.log(Math.max(x, .01)) + (Math.log(Math.max(y, .01)) - Math.log(Math.max(x, .01))) * w);
   const hrs = [];
@@ -153,7 +154,7 @@ async function rows(from, to) { // every run, airport and step with its hour in 
       const o = await metarAt(icao, t); if (!o || !a.cat[i]) continue;
       const f = await tafAt(icao, r.made, t), b0 = Math.floor(r.made / H) * H, before = await metarAt(icao, b0), w = RANK[a.cat[i]] - RANK[o.cat];
       out.push({ t, r, icao, v: [icao, iso(t), r.model, iso(r.run), a.steps[i], +((t - r.made) / H).toFixed(1), a.cat[i], o.cat, w === 0 ? 'yes' : w > 0 ? 'too low' : 'too high',
-        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', wt ? wt.wx : '', wt ? wt.wxtxt : '', f ? (f.fz ? 1 : 0) : '', LIVE.id, '"' + o.raw + '"'] });
+        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', wt ? wt.wx : '', wt ? wt.wxtxt : '', f ? (f.fz ? 1 : 0) : '', wt && a._w.v0 != null ? (t - a._w.v0) / H : '', LIVE.id, '"' + o.raw + '"'] });
     }
   }
   return out;
