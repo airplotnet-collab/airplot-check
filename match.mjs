@@ -16,7 +16,8 @@ import { readTaf, forecastAt, parseMetar, metarCeilFt, categoryOf } from './read
 
 const H = 3600e3, DAY = 24 * H, NOW = process.env.NOW ? Date.parse(process.env.NOW) : Date.now(), ALL = process.argv[2] === 'all';
 const RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
-const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','wtaf_wx','wtaf_wxtxt','taf_fz_any','wtaf_h','rules','metar'];
+const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','wtaf_wx','wtaf_wxtxt','taf_fz_any','wtaf_h','wtaf_ver','rules','metar'];
+const WTAF_VER = '2026-12-23d'; // the TAF writer's version (wxmap.html SFC_VERSION) that the written TAF follows: a change makes the last days again
 // hours_ahead: counted from when the run was on the site (its "made" time). Below 0 = that hour had already passed when people could see it: leave it out of scores.
 // match: yes / too low (the model was worse than it really was) / too high (the weather was worse than the model said).
 // taf_cat / taf_worst: the newest TAF issued before the run was on the site: its main forecast, and its worst case (TEMPO, PROB, BECMG).
@@ -81,7 +82,19 @@ async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSyn
 // (ceiling and visibility interpolated on a log scale, the wind on u / v), a key per hour (visibility band 1/2, 1, 3, 5 SM; ceiling band 200, 500, 1000,
 // 3000 ft; kind of weather; wind in 10 kt classes, gusts, 8 directions at 10 kt or more), smoothed over 3 h; a new group where the key changes; groups
 // shorter than 3 h join their neighbour; each group's prevailing hour = the one nearest its medians. 24 h from the first whole hour after the run came on the site.
-const WCUT = { v: [0.5, 1, 3, 5], c: [200, 500, 1000, 3000] }, wband = (x, cuts) => x == null ? 0 : cuts.filter(c => x < c).length;
+const WCUT = { v: [0.5, 1, 3, 5], c: [200, 500, 1000, 3000] }, wband = (x, cuts) => x == null ? 0 : cuts.filter((c, i) => i === 3 ? x <= c : x < c).length; // (2026-12-23) 3000 ft / 5 SM are MVFR, as in the categories
+// (2026-12-23, CN) the written TAF's values AS PRINTED: the visibility rounded down to a TAF step (P6SM = 10), the ceiling to its layer (100 ft under 3000, 500 under 10,000)
+const NA_VIS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6], pVis = v => v == null ? null : v > 6 ? 10 : NA_VIS.filter(x => x <= v + 1e-6).pop() || 0;
+const pCeil = h => h == null ? null : h < 3000 ? Math.max(100, Math.round(h / 100) * 100) : h < 10000 ? Math.round(h / 500) * 500 : Math.round(h / 1000) * 1000;
+const W_RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
+// a SIGNIFICANT change (wxmap.html's tafwDiff): a flight-category band, the weather (not mist alone), the wind turning 30° (20 kt+) / 60° (10 kt+), 10 kt more or less, gusts
+function wDiff(a, b) {
+  const wk = x => x.W.map(w => w.replace(/^[-+]/, '')).filter(w => w !== 'BR').join(' ');
+  if (a.vb !== b.vb || a.cb !== b.cb || wk(a) !== wk(b)) return true;
+  const turn = Math.abs(((a.wd - b.wd) + 540) % 360 - 180), mx = Math.max(a.ws, b.ws);
+  if (mx >= 10 && a.wd && b.wd && turn >= (mx >= 20 ? 30 : 60)) return true;
+  return Math.abs(a.ws - b.ws) >= 10 || (!!a.wg !== !!b.wg && Math.max(a.wg, b.wg) >= 25);
+}
 // the WEATHER of the written TAF, the same rules as wxmap.html's writer (2026-12-22d): precipitation from 0.1 mm/h (snow / mixed / freezing rain / rain,
 // showers when convective or broken cloud, TS with CAPE 500 +); DRIZZLE / FREEZING DRIZZLE from a low (2000 ft or lower), saturated (RH 85 % + below 0 °C,
 // 92 % above), moist, warm-topped (above -12 °C) cloud with under 0.5 mm/h falling; the METAR's present weather carried 3 h, up to 9 h while the model supports it
@@ -121,22 +134,21 @@ function wtafOf(r, a, obs) {
     const X = { rate: tp == null ? 0 : tp / stH, snow: tp ? Math.min(1, (sf || 0) / tp) : 0, t2, rh, cape: li('cape') || 0, lo: li('lcc'), mid: li('mcc'), ceil, t925: li('t925'), t850: li('t850'), r925: li('r925'), r850: li('r850') };
     const ow = obs ? metarWxTokens(obs.raw) : [], W = wtafWx(X, ow.length ? { wx: ow, h: (t - obs.t) / H } : null);
     const wxk = W.map(x => x.replace(/^[-+]/, '').replace(/SH|TS/, '')).filter(x => !/^(BR|FG|FZFG)$/.test(x)).join(' ') || 'dry';
-    hrs.push({ t, ws, wd, wg, ceil, vis, wx: wxk, W, vb: wband(vis, WCUT.v), cb: wband(ceil, WCUT.c) });
+    const pv = pVis(vis), pc = pCeil(ceil);
+    hrs.push({ t, ws, wd, wg, ceil: pc, vis: pv, wx: wxk, W, vb: wband(pv, WCUT.v), cb: wband(pc, WCUT.c), cat: catOf(pc, pv) });
   }
   if (hrs.length < 3) return out;
-  const key = s => [s.vb, s.cb, s.wx, Math.min(3, Math.floor(s.ws / 10)), s.wg ? 1 : 0, s.ws >= 10 ? Math.round(s.wd / 45) % 8 : '-'].join('|');
-  let K = hrs.map(key); K = K.map((k, i) => i > 0 && i < K.length - 1 && K[i - 1] === K[i + 1] && K[i - 1] !== k ? K[i - 1] : k);
-  const seg = []; K.forEach((k, i) => { if (!seg.length || seg[seg.length - 1].k !== k) seg.push({ k, i0: i, i1: i + 1 }); else seg[seg.length - 1].i1 = i + 1; });
-  const near = (x, y) => x.k.split('|').filter((q, m) => q === y.k.split('|')[m]).length;
-  for (let guard = 0; guard < 200 && seg.length > 1; guard++) {
-    const q = seg.findIndex(x => x.i1 - x.i0 < 3); if (q < 0) break;
-    const L = seg[q - 1], R = seg[q + 1], into = !L ? R : !R ? L : near(seg[q], L) >= near(seg[q], R) ? L : R;
-    into.i0 = Math.min(into.i0, seg[q].i0); into.i1 = Math.max(into.i1, seg[q].i1); seg.splice(q, 1);
-    for (let m = seg.length - 1; m > 0; m--) if (seg[m].k === seg[m - 1].k) { seg[m - 1].i1 = seg[m].i1; seg.splice(m, 1); }
-  }
+  // (2026-12-23, CN) the groups as wxmap.html's writer makes them: a new one (FM) only for a significant change that lasts 3 h, judged against the state the group
+  // started with, 2 h or more after the last; then groups that come out the same are one; the prevailing hour from the group's most common category
+  const seg = [{ i0: 0 }]; { let r = 0; for (let i = 1; i < hrs.length; i++) { const run = [i, i + 1, i + 2].filter(q => q < hrs.length); if (i - r >= 2 && run.length === 3 && run.every(q => wDiff(hrs[r], hrs[q]))) { seg.push({ i0: i }); r = i; } } }
+  seg.forEach((g, k) => { g.i1 = k + 1 < seg.length ? seg[k + 1].i0 : hrs.length; });
+  const prevail = list => { const n = {}; list.forEach(x => { n[x.cat] = (n[x.cat] || 0) + 1; }); const top = Object.keys(n).sort((a, b) => n[b] - n[a] || W_RANK[a] - W_RANK[b])[0]; const L = n[top] < list.length ? list.filter(x => x.cat === top) : list;
+    const med = f => { const x = L.map(f).sort((p, q) => p - q); return x[Math.floor(x.length / 2)]; }, mw = med(s => s.ws), mv = med(s => s.vb), mc = med(s => s.cb);
+    return L.slice().sort((x, y) => (Math.abs(x.vb - mv) + Math.abs(x.cb - mc) + Math.abs(x.ws - mw) / 10) - (Math.abs(y.vb - mv) + Math.abs(y.cb - mc) + Math.abs(y.ws - mw) / 10))[0]; };
+  seg.forEach(g => { g.p = prevail(hrs.slice(g.i0, g.i1)); });
+  for (let k = seg.length - 1; k > 0; k--) if (!wDiff(seg[k - 1].p, seg[k].p)) { seg[k - 1].i1 = seg[k].i1; seg[k - 1].p = prevail(hrs.slice(seg[k - 1].i0, seg[k - 1].i1)); seg.splice(k, 1); }
   for (const sg of seg) {
-    const list = hrs.slice(sg.i0, sg.i1), med = f => { const x = list.map(f).sort((p, q) => p - q); return x[Math.floor(x.length / 2)]; }, mw = med(s => s.ws), mv = med(s => s.vb), mc = med(s => s.cb);
-    const p = list.slice().sort((x, y) => (Math.abs(x.vb - mv) + Math.abs(x.cb - mc) + Math.abs(x.ws - mw) / 10) - (Math.abs(y.vb - mv) + Math.abs(y.cb - mc) + Math.abs(y.ws - mw) / 10))[0];
+    const list = hrs.slice(sg.i0, sg.i1), p = sg.p;
     const st = { cat: catOf(p.ceil, p.vis), ceil: p.ceil == null ? '' : Math.round(p.ceil), vis: p.vis == null ? '' : +p.vis.toFixed(2), wind: wind(p.ws < 3 ? null : p.wd, p.ws, p.wg || null), wx: letters(wxOf(p.W.join(' '))), wxtxt: p.W.join(' ') };
     for (const x of list) out.set(x.t, st);
   }
@@ -154,7 +166,7 @@ async function rows(from, to) { // every run, airport and step with its hour in 
       const o = await metarAt(icao, t); if (!o || !a.cat[i]) continue;
       const f = await tafAt(icao, r.made, t), b0 = Math.floor(r.made / H) * H, before = await metarAt(icao, b0), w = RANK[a.cat[i]] - RANK[o.cat];
       out.push({ t, r, icao, v: [icao, iso(t), r.model, iso(r.run), a.steps[i], +((t - r.made) / H).toFixed(1), a.cat[i], o.cat, w === 0 ? 'yes' : w > 0 ? 'too low' : 'too high',
-        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', wt ? wt.wx : '', wt ? wt.wxtxt : '', f ? (f.fz ? 1 : 0) : '', wt && a._w.v0 != null ? (t - a._w.v0) / H : '', LIVE.id, '"' + o.raw + '"'] });
+        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', wt ? wt.wx : '', wt ? wt.wxtxt : '', f ? (f.fz ? 1 : 0) : '', wt && a._w.v0 != null ? (t - a._w.v0) / H : '', wt ? WTAF_VER : '', LIVE.id, '"' + o.raw + '"'] });
     }
   }
   return out;
