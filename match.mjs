@@ -16,8 +16,8 @@ import { readTaf, forecastAt, parseMetar, metarCeilFt, categoryOf } from './read
 
 const H = 3600e3, DAY = 24 * H, NOW = process.env.NOW ? Date.parse(process.env.NOW) : Date.now(), ALL = process.argv[2] === 'all';
 const RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
-const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','wtaf_wx','wtaf_wxtxt','taf_fz_any','wtaf_h','wtaf_ver','rules','metar'];
-const WTAF_VER = '2026-12-23d'; // the TAF writer's version (wxmap.html SFC_VERSION) that the written TAF follows: a change makes the last days again
+const HEAD = ['airport','time','model','run','hours_after_run','hours_ahead','model_cat','metar_cat','match','model_ceil_ft','metar_ceil_ft','model_vis_sm','metar_vis_sm','model_wind','metar_wind','metar_time','taf_cat','taf_worst','taf_issued','no_change_cat','taf_ceil_ft','taf_vis_sm','no_change_ceil_ft','no_change_vis_sm','model_wx','metar_wx','taf_wx','no_change_wx','taf_wind','no_change_wind','wtaf_cat','wtaf_ceil_ft','wtaf_vis_sm','wtaf_wind','wtaf_wx','wtaf_wxtxt','taf_fz_any','wtaf_h','wtaf_ver','wtaf_tempo_cat','rules','metar'];
+const WTAF_VER = '2026-12-23f'; // the TAF writer's version (wxmap.html SFC_VERSION) that the written TAF follows: a change makes the last days again
 // hours_ahead: counted from when the run was on the site (its "made" time). Below 0 = that hour had already passed when people could see it: leave it out of scores.
 // match: yes / too low (the model was worse than it really was) / too high (the weather was worse than the model said).
 // taf_cat / taf_worst: the newest TAF issued before the run was on the site: its main forecast, and its worst case (TEMPO, PROB, BECMG).
@@ -83,9 +83,12 @@ async function load(r) { if (!open.has(r.path)) { const j = JSON.parse(gunzipSyn
 // 3000 ft; kind of weather; wind in 10 kt classes, gusts, 8 directions at 10 kt or more), smoothed over 3 h; a new group where the key changes; groups
 // shorter than 3 h join their neighbour; each group's prevailing hour = the one nearest its medians. 24 h from the first whole hour after the run came on the site.
 const WCUT = { v: [0.5, 1, 3, 5], c: [200, 500, 1000, 3000] }, wband = (x, cuts) => x == null ? 0 : cuts.filter((c, i) => i === 3 ? x <= c : x < c).length; // (2026-12-23) 3000 ft / 5 SM are MVFR, as in the categories
-// (2026-12-23, CN) the written TAF's values AS PRINTED: the visibility rounded down to a TAF step (P6SM = 10), the ceiling to its layer (100 ft under 3000, 500 under 10,000)
-const NA_VIS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6], pVis = v => v == null ? null : v > 6 ? 10 : NA_VIS.filter(x => x <= v + 1e-6).pop() || 0;
-const pCeil = h => h == null ? null : h < 3000 ? Math.max(100, Math.round(h / 100) * 100) : h < 10000 ? Math.round(h / 500) * 500 : Math.round(h / 1000) * 1000;
+// (2026-12-23, CN) the written TAF's values AS PRINTED, as wxmap.html's writer (2026-12-23f) prints them: the nearest TAF step IN THE SAME FLIGHT CATEGORY as the
+// model's value (rounding never changes the category: 5.3 SM -> 6SM, 3200 ft -> 035); more than 6 SM = P6SM (10)
+const keepCat = (val, steps, cf) => { const c = cf(val), same = steps.filter(x => cf(x) === c), pool = same.length ? same : steps; return pool.reduce((b, x) => Math.abs(x - val) < Math.abs(b - val) ? x : b, pool[0]); };
+const NA_VIS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6], pVis = v => v == null ? null : v > 6 ? 10 : keepCat(v, NA_VIS, x => catOf(null, x));
+const C_STEPS = [...Array(29)].map((_, i) => (i + 1) * 100).concat([...Array(14)].map((_, i) => 3000 + i * 500), [...Array(16)].map((_, i) => 10000 + i * 1000));
+const pCeil = h => h == null ? null : keepCat(h, C_STEPS, x => catOf(x, 10));
 const W_RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
 // a SIGNIFICANT change (wxmap.html's tafwDiff): a flight-category band, the weather (not mist alone), the wind turning 30° (20 kt+) / 60° (10 kt+), 10 kt more or less, gusts
 function wDiff(a, b) {
@@ -135,7 +138,7 @@ function wtafOf(r, a, obs) {
     const ow = obs ? metarWxTokens(obs.raw) : [], W = wtafWx(X, ow.length ? { wx: ow, h: (t - obs.t) / H } : null);
     const wxk = W.map(x => x.replace(/^[-+]/, '').replace(/SH|TS/, '')).filter(x => !/^(BR|FG|FZFG)$/.test(x)).join(' ') || 'dry';
     const pv = pVis(vis), pc = pCeil(ceil);
-    hrs.push({ t, ws, wd, wg, ceil: pc, vis: pv, wx: wxk, W, vb: wband(pv, WCUT.v), cb: wband(pc, WCUT.c), cat: catOf(pc, pv) });
+    hrs.push({ t, ws, wd, wg, ceil: pc, vis: pv, rc: ceil, rv: vis, wx: wxk, W, vb: wband(pv, WCUT.v), cb: wband(pc, WCUT.c), cat: catOf(pc, pv) });
   }
   if (hrs.length < 3) return out;
   // (2026-12-23, CN) the groups as wxmap.html's writer makes them: a new one (FM) only for a significant change that lasts 3 h, judged against the state the group
@@ -150,7 +153,20 @@ function wtafOf(r, a, obs) {
   for (const sg of seg) {
     const list = hrs.slice(sg.i0, sg.i1), p = sg.p;
     const st = { cat: catOf(p.ceil, p.vis), ceil: p.ceil == null ? '' : Math.round(p.ceil), vis: p.vis == null ? '' : +p.vis.toFixed(2), wind: wind(p.ws < 3 ? null : p.wd, p.ws, p.wg || null), wx: letters(wxOf(p.W.join(' '))), wxtxt: p.W.join(' ') };
-    for (const x of list) out.set(x.t, st);
+    // (2026-12-23, CN) THE TEMPO, as wxmap.html's writer makes it (its flight category only, for the score "with TEMPO"): the longest run of hours worse than the
+    // prevailing category (even 1 h), up to 60 % of the group; else, for UNCERTAINTY, hours near a limit that a usual model error (15 %, 30 % from 48 h ahead)
+    // would take one category worse - 3 h or more together, 8 h at most round the hour nearest the limit
+    const R0 = W_RANK[st.cat], tc = list.map(() => '');
+    let b0 = -1, b1 = -1; for (let j = 0; j < list.length;) { if (W_RANK[list[j].cat] <= R0) { j++; continue; } let e = j; while (e < list.length && W_RANK[list[e].cat] > R0) e++; if (e - j > b1 - b0) { b0 = j; b1 = e; } j = e; }
+    if (b1 > b0 && b1 - b0 <= Math.max(4, list.length * 0.6)) { const worst = list.slice(b0, b1).reduce((a, x) => W_RANK[x.cat] > W_RANK[a] ? x.cat : a, st.cat); for (let j = b0; j < b1; j++) tc[j] = worst; }
+    else if (R0 < 3) {
+      const unc = list.map((x, j) => { const m = 0.15 + 0.15 * Math.min(1, (sg.i0 + j) / 48), c = x.rc != null ? x.rc * (1 - m) : null, v = x.rv != null ? x.rv * (1 - m) : 99; return W_RANK[catOf(c, pVis(v))] === R0 + 1 && W_RANK[x.cat] <= R0; });
+      let u0 = -1, u1 = -1; for (let j = 0; j < unc.length;) { if (!unc[j]) { j++; continue; } let e = j; while (e < unc.length && unc[e]) e++; if (e - j > u1 - u0) { u0 = j; u1 = e; } j = e; }
+      if (u1 - u0 > 8) { const need = j => { const x = list[j], c = x.rc != null ? x.rc : 1e5, L = [500, 1000, 3000].filter(q => q < c).pop(), vl = [1, 3, 5].filter(q => q < (x.rv ?? 99)).pop(); return Math.min(L ? 1 - L / c : 1, vl ? 1 - vl / x.rv : 1); };
+        let jm = u0; for (let j = u0; j < u1; j++) if (need(j) < need(jm)) jm = j; u0 = Math.max(u0, Math.min(jm - 4, u1 - 8)); u1 = u0 + 8; }
+      if (u1 - u0 >= 3) for (let j = u0; j < u1; j++) tc[j] = Object.keys(W_RANK)[R0 + 1];
+    }
+    list.forEach((x, j) => out.set(x.t, tc[j] ? { ...st, tcat: tc[j] } : st));
   }
   for (const t of [...out.keys()].sort((x, y) => y - x)) { const z = new Set(); let txt = []; for (const k of [0, 1, 2]) { const o = out.get(t - k * H); if (o) { if (o.wx !== 'dry') [...o.wx].forEach(c => z.add(c)); if (!k) txt = o.wxtxt; } } out.set(t, { ...out.get(t), wx: letters(z) }); }   // the weather of the 3 h up to each hour
   return out;
@@ -166,7 +182,7 @@ async function rows(from, to) { // every run, airport and step with its hour in 
       const o = await metarAt(icao, t); if (!o || !a.cat[i]) continue;
       const f = await tafAt(icao, r.made, t), b0 = Math.floor(r.made / H) * H, before = await metarAt(icao, b0), w = RANK[a.cat[i]] - RANK[o.cat];
       out.push({ t, r, icao, v: [icao, iso(t), r.model, iso(r.run), a.steps[i], +((t - r.made) / H).toFixed(1), a.cat[i], o.cat, w === 0 ? 'yes' : w > 0 ? 'too low' : 'too high',
-        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', wt ? wt.wx : '', wt ? wt.wxtxt : '', f ? (f.fz ? 1 : 0) : '', wt && a._w.v0 != null ? (t - a._w.v0) / H : '', wt ? WTAF_VER : '', LIVE.id, '"' + o.raw + '"'] });
+        a.ceilFt[i] ?? '', o.ceil ?? '', a.visSm[i] ?? '', o.vis == null ? '' : +o.vis.toFixed(2), wind(a.dir[i], a.kt[i], a.gust ? a.gust[i] : null), o.wind, iso(o.t), f ? f.cat : '', f ? f.worst : '', f ? iso(f.t) : '', before ? before.cat : '', f && f.ceil != null ? f.ceil : '', f && f.vis != null ? +f.vis.toFixed(2) : '', before && before.ceil != null ? before.ceil : '', before && before.vis != null ? +before.vis.toFixed(2) : '', a.wx[i], await wxAt(icao, t), f ? f.wx : '', before ? await wxAt(icao, b0) : '', f ? f.wind : '', before ? before.wind : '', wt ? wt.cat : '', wt ? wt.ceil : '', wt ? wt.vis : '', wt ? wt.wind : '', wt ? wt.wx : '', wt ? wt.wxtxt : '', f ? (f.fz ? 1 : 0) : '', wt && a._w.v0 != null ? (t - a._w.v0) / H : '', wt ? WTAF_VER : '', wt && wt.tcat ? wt.tcat : '', LIVE.id, '"' + o.raw + '"'] });
     }
   }
   return out;
@@ -248,11 +264,14 @@ if (made || done.length < 14) { // then once a day is enough
 
 // ---------- the quick numbers ----------
 // summary.json: periods -> source -> hours ahead (0 - 6, 6 - 12, 12 - 24, 24 - 48, 48 - 120) -> airport -> these counts. ok = right; bad = hours when the METAR itself had poor weather of that kind
-const CNT = ['n','cat_ok','cat_bad','cat_bad_ok','hit','said','ceil_ok','ceil_bad','ceil_bad_ok','vis_n','vis_ok','vis_bad','vis_bad_ok','wx_n','wx_ok','wx_bad','wx_bad_ok','wind_n','wind_ok','wind_bad','wind_bad_ok'], BINS = [0, 6, 12, 24, 48, 120.1];
+const CNT = ['n','cat_ok','cat_bad','cat_bad_ok','hit','said','ceil_ok','ceil_bad','ceil_bad_ok','vis_n','vis_ok','vis_bad','vis_bad_ok','wx_n','wx_ok','wx_bad','wx_bad_ok','wind_n','wind_ok','wind_bad','wind_bad_ok','cat_ok_t','hit_t','said_t'], BINS = [0, 6, 12, 24, 48, 120.1];
 const band = (c, v) => RANK[catOf(c, v)], readWind = (w) => { if (!w) return null; if (w === 'calm') return { k: 0, d: null }; const m = w.match(/^(VRB|\d{3})?\/(\d+)/); return m ? { k: +m[2], d: m[1] && m[1] !== 'VRB' ? +m[1] : null } : null; };
 function count(P, src, bin, ap, f, o) { // f / o = { cat, ceil, vis, wx, wind } of the forecast and the METAR
   const a = ((P[src] ||= BINS.slice(1).map(() => ({})))[bin][ap] ||= CNT.map(() => 0)), add = (k) => { a[CNT.indexOf(k)]++; }, one = (k, ok, bad) => { if (ok) add(k + '_ok'); if (bad) { add(k + '_bad'); if (ok) add(k + '_bad_ok'); } };
   add('n'); one('cat', f.cat === o.cat, o.cat !== 'VFR'); if (f.cat !== 'VFR') { add('said'); if (o.cat !== 'VFR') add('hit'); }
+  // (2026-12-23, CN) WITH TEMPO: f.alt = the category of a TEMPO (or PROB: the TAF's worst case) at that hour. Right when the METAR had the main or the TEMPO's
+  // category; below VFR forecast when either is. Without a TEMPO these are the same as cat_ok / hit / said
+  const alt = f.alt in RANK ? f.alt : null; if (f.cat === o.cat || alt === o.cat) add('cat_ok_t'); if (f.cat !== 'VFR' || (alt && alt !== 'VFR')) { add('said_t'); if (o.cat !== 'VFR') add('hit_t'); }
   one('ceil', band(f.ceil, null) === band(o.ceil, null), band(o.ceil, null) > 0);
   if (f.vis != null && o.vis != null) { add('vis_n'); one('vis', band(null, f.vis) === band(null, o.vis), band(null, o.vis) > 0); }
   if (f.wx && o.wx) { add('wx_n'); const F = f.wx === 'dry' ? '' : f.wx, O = o.wx === 'dry' ? '' : o.wx; one('wx', !F || !O ? F === O : [...F].some(x => O.includes(x)) || O.includes('U') || F.includes('U'), !!O); }
@@ -297,11 +316,11 @@ if (made || done.length < 14 || !(await there('data/match/summary.json')) || !ol
   const periods = { 7: {}, 30: {} }, full = [];
   const take = (t, g) => { const h = +g('hours_ahead'), bin = BINS.findIndex((b, i) => h >= b && h < BINS[i + 1]); if (bin < 0 || !(g('metar_cat') in RANK)) return;
     const ap = g('airport'), get = (p, w) => ({ cat: g(p + '_cat'), ceil: num(g(p + '_ceil_ft')), vis: num(g(p + '_vis_sm')), wx: g(p + '_wx'), wind: g(p + '_wind') }), o = get('metar');
-    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o, h, g('run'), g('wtaf_cat') in RANK ? get('wtaf') : null); if (g('wtaf_cat') in RANK) count(P, 'wtaf_' + g('model'), bin, ap, get('wtaf'), o);
+    for (const d in periods) { if (t < NOW - d * DAY) continue; const P = periods[d]; count(P, g('model'), bin, ap, get('model'), o); if (g('taf_cat') in RANK && g('taf_ceil_ft') !== undefined) h2h(P, g('model'), bin, ap, get('model'), get('taf'), o, h, g('run'), g('wtaf_cat') in RANK ? get('wtaf') : null); if (g('wtaf_cat') in RANK) count(P, 'wtaf_' + g('model'), bin, ap, { ...get('wtaf'), alt: g('wtaf_tempo_cat') }, o);
       // FREEZING PRECIPITATION (FZDZ / FZRA / PL): [hours, METAR had it, forecast said it, both] per source; the TAF counted at the ECMWF hours, its main forecast and any group
       if (o.wx) { const fzc = (src, said) => { if (said == null) return; const l = ((((P.fz ||= {})[src] ||= BINS.slice(1).map(() => ({})))[bin])[ap] ||= [0, 0, 0, 0]), z = o.wx.includes('Z'); l[0]++; if (z) l[1]++; if (said) l[2]++; if (z && said) l[3]++; };
         const m = g('model'), mw = g('model_wx'), ww = g('wtaf_wx'); fzc(m, mw ? mw.includes('Z') : null); fzc('wtaf_' + m, ww ? ww.includes('Z') : null);
-        if (m === 'ecmwf' && g('taf_cat') in RANK) { const tw = g('taf_wx'); fzc('taf', tw ? tw.includes('Z') : null); const fa = g('taf_fz_any'); fzc('taf_any', fa === '' || fa == null ? null : fa === '1'); } } if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, get(p), o); } }; // the TAF and the persistence at the hours of the ECMWF runs
+        if (m === 'ecmwf' && g('taf_cat') in RANK) { const tw = g('taf_wx'); fzc('taf', tw ? tw.includes('Z') : null); const fa = g('taf_fz_any'); fzc('taf_any', fa === '' || fa == null ? null : fa === '1'); } } if (g('model') !== 'ecmwf') continue; for (const [src, p] of [['taf', 'taf'], ['persistence', 'no_change']]) if (g(p + '_cat') in RANK) count(P, src, bin, ap, { ...get(p), alt: src === 'taf' ? g('taf_worst') : null }, o); } }; // the TAF and the persistence at the hours of the ECMWF runs
   let end = 0;
   for (const p of done.slice(-31)) { const d = p.slice(-17, -7), L = gunzipSync(await readFile(p)).toString().trim().split('\n'), at = Object.fromEntries(L[0].split(',').map((h, i) => [h, i])); full.push(d); end = Date.parse(d) + DAY; for (const l of L.slice(1)) { const v = l.split(','), g = (k) => v[at[k]]; take(Date.parse(v[at.time]), g); await takeV(Date.parse(v[at.time]), g); } }
   for (const x of await rows(end || NOW - 3 * DAY, NOW)) { const g = (k) => String(x.v[COL[k]]); take(x.t, g); await takeV(x.t, g); }
