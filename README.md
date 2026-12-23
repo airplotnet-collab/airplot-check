@@ -73,6 +73,6 @@ Model data: ECMWF open data (CC BY 4.0), modified; Environment and Climate Chang
 
 **Blending with the METAR:** a rules file can also export `metarBlend()`. `match.mjs` then gives it the newest METAR from the time the run came on the site, never a later one. In `wxmap.html` it is used in the airport forecast chart (switch in the chart's Settings, on by default), with the newest METAR when the page is opened, so it can do a little better there. The GFA and a spot without an airport are not blended.
 
-**State on 21 Dec 2026:** live 2026-12-21b (the first rules, blended with the METAR; wxmap.html 2026-12-21n). Candidates: 2026-12-21a (new ceiling rule, no blending) and 2026-12-21c (new ceiling rule with blending). Next idea: the visibility rule, which makes too much fog and mist, and too low visibility in rain.
+**State on 23 Dec 2026:** live 2026-12-23a (a new visibility rule, made from 63,574 model steps against the METARs of 15 - 22 Dec: far less fog and mist, rain alone no longer lowers the visibility - mist in saturated air does - and snow by its rate; blended with the METAR; wxmap.html 2026-12-23e, and the tiles' vis_rules.py). It was made from the same days it is scored on: judge it with "Since the update". Candidates: 2026-12-21a and 2026-12-21c (the new ceiling rule). Before: 2026-12-21b.
 
 **How the owner works:** uploads complete files with the GitHub web page (no local computer), so send whole files and direct links, and say if the workflow must be run. On / off controls are green switches, and colours are always in steps with a box legend.

@@ -22,5 +22,11 @@
   "state": "candidate",
   "start": "2026-12-21T22:00Z",
   "note": "The new ceiling rule, blended with the newest METAR"
+ },
+ {
+  "id": "2026-12-23a",
+  "state": "live",
+  "start": "2026-12-23T17:00Z",
+  "note": "New visibility rule (made from 63,574 model steps against METARs): far less fog and mist, rain alone no longer lowers the visibility (mist in saturated air does), snow by its rate; blended with the newest METAR"
  }
 ]

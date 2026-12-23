@@ -90,17 +90,17 @@ async function wxPointOf(meta, lat, lon, tileOf, m9) {
     return { meta, v: out, elevM };
 }
 async function wxPoint9Off(lat, lon) { wxNo9 = true; wxNoR = true; try { return await wxPoint(lat, lon); } finally { wxNo9 = false; wxNoR = false; } }
-function visRuleSm(T, Td, wKt, tp, sf) {
+function visRuleSm(T, Td, wKt, tp, sf) {   // (2026-12-23a, CN) the visibility rule, made from 63,574 model steps against METARs (airplot-check rules-2026-12-23a.mjs)
     if (T == null || Td == null || wKt == null) return null;
     const es = (x) => Math.exp(17.625 * x / (243.04 + x)), rh = 100 * es(Td) / es(T);
-    let v = 10;
-    if (rh >= 94) v = wKt < 5 ? (rh >= 97 ? 0.25 : 0.5) : wKt < 10 ? 1 : 4;
-    else if (rh >= 91 && wKt < 10) v = 4;
     tp = tp || 0; sf = sf || 0;
-    const rain = Math.max(0, tp - sf) / 3, snow = sf / 3;
-    v = Math.min(v, rain >= 2 ? 3 : rain >= 0.5 ? 5 : 10);
-    v = Math.min(v, snow >= 3 ? 1 : snow > 1.5 ? 2 - (snow - 1.5) / 1.5 : snow >= 0.5 ? 5 - (snow - 0.5) * 2 : snow > 0.05 ? 6 : 10);
-    return v;
+    const rain = Math.max(0, tp - sf) / 3, snow = sf / 3;   // mm/h of water, the step's 3 h total
+    if (snow >= 0.05) return snow >= 2 ? 0.5 : snow >= 1 ? 1 : snow >= 0.5 ? 1.5 : snow >= 0.2 ? 2 : rh >= 95 ? 2 : rh >= 90 ? 4 : 6;   // snow lowers it by itself
+    if (rain >= 0.05) return rh >= 95 ? (rain >= 2 ? 2 : 3) : rain >= 4 ? 4 : (rain >= 1 || rh >= 90) ? 6 : 10;   // rain: only with mist (saturated air)
+    if (rh >= 97) return wKt < 5 ? 0.5 : 2;
+    if (rh >= 94) return wKt < 5 ? 3 : wKt < 10 ? 6 : 4;
+    if (rh >= 91) return wKt < 5 ? 6 : wKt < 10 ? 10 : 4;
+    return 10;
 }
 function ecfCalcRh(T, Td) { if (T == null || Td == null) return null; const es = (x) => Math.exp(17.625 * x / (243.04 + x)); return Math.max(0, Math.min(100, 100 * es(Td) / es(T))); }
 async function wxFromTiles(lat, lon) {
