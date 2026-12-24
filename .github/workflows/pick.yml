@@ -1,0 +1,31 @@
+name: Pick more airports (one-off)
+on:
+  workflow_dispatch:
+    inputs:
+      want_taf: { description: 'airports with a TAF to add', default: '160' }
+      want_no: { description: 'airports with no TAF to add', default: '60' }
+permissions:
+  contents: write
+concurrency:
+  group: save
+  cancel-in-progress: false
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/pick.mjs
+        env:
+          WANT_TAF: ${{ inputs.want_taf }}
+          WANT_NO: ${{ inputs.want_no }}
+      - run: |
+          git config user.name "airplot-check"
+          git config user.email "airplotnet@gmail.com"
+          git add data/pick
+          git diff --cached --quiet && exit 0
+          git commit -m "Airport candidates $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
