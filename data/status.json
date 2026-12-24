@@ -1,12 +1,12 @@
 {
- "at": "2026-12-24T13:58:23.547Z",
+ "at": "2026-12-24T14:34:40.019Z",
  "chart": "2026-12-14a",
  "saved": [
-  "ecmwf run 2026122400Z: 137 airports, 9 km where there is",
-  "rdps run 2026122406Z: 26 airports",
-  "metar: 783 new of 3150",
-  "no taf from VNKT SCRM CYET KOLU KDLL SBUA SKLC SLRI SLSA HKNK HKGA",
-  "taf: 111 new of 126"
+  "ecmwf run 2026122400Z: 151 airports, 9 km where there is",
+  "rdps run 2026122406Z: 40 airports",
+  "metar: 740 new of 3755",
+  "no taf from VNKT SCRM CYET KOLU KDLL SBUA SKLC SLRI SLSA HKNK HKGA CYLH CYPO CYYW CYNM CYSK CYBQ CYBV CYKY CYLJ CZPC CYRV CYHE CYCP CYJF",
+  "taf: 17 new of 126"
  ],
  "problems": []
 }
