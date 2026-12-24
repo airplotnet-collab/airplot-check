@@ -26,11 +26,11 @@ function region(ic, lat, lon) {
   if (a === 'E' || a === 'L' || a === 'B' || (a === 'U' && lon < 60)) return 'Europe';
   return 'Asia';
 }
-const [stTxt, mTxt, tTxt] = await Promise.all(['https://aviationweather.gov/data/cache/stations.cache.json.gz', 'https://aviationweather.gov/data/cache/metars.cache.csv.gz', 'https://aviationweather.gov/data/cache/tafs.cache.csv.gz'].map(get));
+const [stTxt, mTxt, tTxt] = await Promise.all(['https://aviationweather.gov/data/cache/stations.cache.json.gz', 'https://aviationweather.gov/data/cache/metars.cache.csv.gz', 'https://aviationweather.gov/data/cache/tafs.cache.xml.gz'].map(get));
 const st = new Map(JSON.parse(stTxt).map(s => [s.icaoId || s.id, s]));
 const now = Date.now(), metar = new Map();
 for (const m of csv(mTxt)) { const t = Date.parse(m.observation_time); if (m.station_id && now - t < 3 * 36e5) metar.set(m.station_id, m); }
-const taf = new Set(csv(tTxt).map(t => t.station_id).filter(Boolean));
+const taf = new Set([...tTxt.matchAll(/<station_id>([A-Z0-9]{4})<\/station_id>/g)].map(m => m[1]));
 const have = (await readFile('airports.csv', 'utf8')).trim().split('\n').slice(1).map(l => l.split(',')).map(p => ({ icao: p[0], lat: +p[1], lon: +p[2] }));
 const haveSet = new Set(have.map(a => a.icao));
 const cand = [];
